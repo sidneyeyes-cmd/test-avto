@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Дрифт на ВАЗ 2106: 3D Легенда</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b0d12;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
+#flashRed{position:fixed;inset:0;pointer-events:none;z-index:4;background:rgba(255,40,20,.28);opacity:0;transition:opacity .25s}
+#hud{position:fixed;inset:0;display:none;z-index:5;pointer-events:none}
+.hud-box{background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;backdrop-filter:blur(4px)}
+#hudTop{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:6px}
+#hudTopRight{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#lvlName{font-size:12px;opacity:.85}
+#missionWrap{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(420px,52vw)}
+#missionBar{height:16px;border-radius:9px;background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.15);overflow:hidden;position:relative}
+#mProgress{height:100%;width:0%;background:linear-gradient(90deg,#ff7a1a,#ffc63f)}
+#mText{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+#speedo{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 16px;font-weight:800;font-size:18px}
+#flash{position:absolute;top:32%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:900;color:#ffc63f;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s;white-space:nowrap}
+#joy{position:absolute;bottom:26px;left:26px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);pointer-events:auto}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.5);transform:translate(-50%,-50%)}
+#btnDrift{position:absolute;bottom:40px;right:26px;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9a3c,#e05500);border:3px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;pointer-events:auto;box-shadow:0 4px 18px rgba(224,85,0,.5)}
+#btnDrift:active{transform:scale(.94)}
+#btnReset{position:absolute;bottom:150px;right:30px;padding:8px 14px;border-radius:10px;background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.2);font-weight:700;font-size:13px;pointer-events:auto}
+#btnExit{position:absolute;bottom:200px;right:30px;padding:8px 14px;border-radius:10px;background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.2);font-weight:700;font-size:13px;pointer-events:auto}
+#btnSound{position:absolute;top:64px;right:10px;padding:6px 10px;border-radius:10px;background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.2);font-size:15px;pointer-events:auto}
+.screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,8,14,.82);backdrop-filter:blur(6px);overflow-y:auto;padding:20px}
+.screen h1{font-size:clamp(22px,5vw,36px);text-align:center;letter-spacing:1px;margin-bottom:8px;background:linear-gradient(90deg,#ff7a1a,#ffc63f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{opacity:.8;font-size:13px;text-align:center;margin-bottom:14px;max-width:520px}
+.btn{pointer-events:auto;cursor:pointer;border:none;border-radius:12px;padding:13px 34px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(90deg,#ff7a1a,#ff5a1f);box-shadow:0 4px 16px rgba(255,122,26,.4);margin:5px}
+.btn.sec{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);box-shadow:none}
+.btn:active{transform:scale(.96)}
+.balance{margin:8px 0 4px;font-size:17px;font-weight:800;color:#ffc63f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;max-width:760px;width:100%;margin:10px 0}
+.card{background:rgba(20,26,38,.9);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;pointer-events:auto;cursor:pointer}
+.card.lock{opacity:.45;pointer-events:none}
+.card.done{border-color:#39ff88}
+.card h3{font-size:14px;margin-bottom:4px}
+.card p{font-size:11px;opacity:.75}
+.card .rew{color:#ffc63f;font-weight:800;font-size:12px;margin-top:5px}
+.skincard{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(20,26,38,.9);border:1px solid rgba(255,255,255,.12);border-radius:12px;pointer-events:auto}
+.skincard .swatch{width:44px;height:28px;border-radius:6px;position:relative;flex-shrink:0;border:1px solid rgba(255,255,255,.2)}
+.skincard .swatch i{position:absolute;left:0;top:40%;width:100%;height:4px;background:rgba(255,255,255,.7)}
+.skincard .info{flex:1}
+.skincard .info b{font-size:13px}
+.skincard .info span{display:block;font-size:11px;color:#ffc63f}
+.skincard button{pointer-events:auto;cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;background:#ff7a1a;color:#fff}
+.skincard button.eq{background:#2e7d32}
+.skincard button:disabled{opacity:.4;pointer-events:none}
+.tabs{display:flex;gap:8px;margin:6px 0}
+.tab{padding:8px 20px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.15)}
+.tab.on{background:#ff7a1a;border-color:#ff7a1a}
+#modList{display:flex;flex-direction:column;gap:10px;max-width:640px;width:100%}
+.mod{background:rgba(20,26,38,.9);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px}
+.mod h3{font-size:15px;margin-bottom:3px}
+.mod p{font-size:12px;opacity:.75;margin-bottom:6px}
+.pips{display:flex;gap:4px;margin-bottom:8px}
+.pip{width:22px;height:8px;border-radius:4px;background:rgba(255,255,255,.15)}
+.pip.on{background:#39ff88}
+.mod button{pointer-events:auto;cursor:pointer;border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:13px;background:#ff7a1a;color:#fff}
+.mod button:disabled{opacity:.4;pointer-events:none}
+#intro,#result{z-index:12}
+.big{font-size:clamp(24px,6vw,42px);font-weight:900;text-align:center;margin-bottom:10px}
+#resTitle.ok{color:#39ff88}
+#resTitle.no{color:#ff5a4f}
+#loadMsg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;font-size:16px;color:#ffc63f}
+#errBox{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#0b0d12;padding:30px;text-align:center;font-size:14px}
+
+.quizbox{max-width:680px;width:100%;background:rgba(20,26,38,.92);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px}
+#quizText{font-size:16px;font-weight:700;margin-bottom:12px;line-height:1.35}
+.qopt{padding:10px 12px;border:1px solid rgba(255,255,255,.18);border-radius:10px;margin:6px 0;cursor:pointer;font-size:14px;background:rgba(255,255,255,.04);pointer-events:auto;line-height:1.3}
+.qopt.sel{background:rgba(255,122,26,.25);border-color:#ff7a1a}
+.qopt.good{background:rgba(57,255,136,.18);border-color:#39ff88}
+.qopt.bad{background:rgba(255,90,79,.2);border-color:#ff5a4f}
+.qopt.lock{pointer-events:none;cursor:default}
+#quizNote{font-size:13px;opacity:.85;margin:10px 0;line-height:1.4}
+.quizres{font-size:20px;font-weight:900;text-align:center;padding:14px 0}
+.quizres.ok{color:#39ff88}
+.quizres.no{color:#ff5a4f}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+#quiz{user-select:none;-webkit-user-select:none}
+.aiwarn{background:rgba(214,32,32,.92);color:#fff;font-weight:900;font-size:13px;letter-spacing:1px;padding:8px 10px;border-radius:10px;text-align:center;margin-bottom:10px;border:1px solid rgba(255,255,255,.25)}
+.qtimer{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 4px}
+.qtimer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#39ff88,#ffd23f);border-radius:6px}
+.qtimer.hot i{background:#ff5a4f}
+#quizToast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(255,210,63,.96);color:#1c1c1c;font-weight:800;font-size:13px;padding:9px 14px;border-radius:10px;z-index:210;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
+#banOverlay{position:fixed;inset:0;z-index:220;background:rgba(5,6,10,.97);display:none;align-items:center;justify-content:center;text-align:center;padding:20px}
+#banOverlay .bcard{max-width:440px;width:100%;padding:28px 22px;border:2px solid #ff5a4f;border-radius:16px;background:rgba(20,26,38,.92)}
+#banOverlay h2{color:#ff5a4f;font-size:24px;margin-bottom:10px}
+#banTime{font-size:42px;font-weight:900;color:#fff;letter-spacing:2px;margin-top:12px}
+.gradeblock{margin-top:10px;border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:12px;text-align:center;font-size:14px;line-height:1.5;background:rgba(255,255,255,.04)}
+.gradeblock b{font-size:30px;color:#ffd23f}
+</style>
+</head>
+<body>
+<div id="loadMsg">Загрузка...</div>
+<div id="errBox">Не удалось загрузить 3D-движок. Проверь интернет и обнови страницу — игре нужен модуль three.js с CDN.</div>
+<div id="vignette"></div>
+<div id="flashRed"></div>
+<div id="hud">
+  <div id="hudTop">
+    <div class="hud-box" id="hudScore">ОЧКИ: 0</div>
+    <div class="hud-box" id="hudCombo">КОМБО: —</div>
+  </div>
+  <div id="hudTopRight">
+    <div class="hud-box" id="hudMoney">₽ 0</div>
+    <div class="hud-box" id="lvlName"></div>
+  </div>
+  <div id="btnSound">🔊</div>
+  <div id="missionWrap"><div id="missionBar"><div id="mProgress"></div><div id="mText"></div></div></div>
+  <div id="speedo">0 км/ч</div>
+  <div id="flash"></div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="btnDrift">ДРИФТ</div>
+  <div id="btnReset">СБРОС</div>
+  <div id="btnExit">✕ ВЫХОД</div>
+</div>
+<div class="screen" id="menu">
+  <h1>ДРИФТ НА ВАЗ 2106: 3D ЛЕГЕНДА</h1>
+  <div class="sub">15 трёхмерных арен, 20 скинов, дорогой тюнинг и толпы пешеходов. Дрифти, богатей, не сбивай людей.</div>
+  <div class="balance" id="balMain"></div>
+  <button class="btn" id="bLevels">УРОВНИ</button>
+  <button class="btn sec" id="bShop">МАГАЗИН</button>
+  <div class="sub" style="margin-top:14px">Компьютер: WASD/стрелки — езда, ПРОБЕЛ — ручник, R — сброс. Телефон: джойстик слева, «ДРИФТ» справа. Сильный удар или пешеход — комбо сгорает.</div>
+</div>
+<div class="screen" id="levels">
+  <h1>УРОВНИ</h1>
+  <div class="sub">Выполни задание или набери 60% очков — откроется следующий уровень.</div>
+  <div class="balance" id="balLevels"></div>
+  <div class="grid" id="lvlGrid"></div>
+  <button class="btn sec" id="bLvlBack">НАЗАД</button>
+</div>
+<div class="screen" id="shop">
+  <h1>МАГАЗИН</h1>
+  <div class="balance" id="balShop"></div>
+  <div class="tabs">
+    <div class="tab on" id="tabSkins">СКИНЫ (20)</div>
+    <div class="tab" id="tabMods">МОДИФИКАЦИИ</div>
+    <div class="tab" id="tabQuiz">ТЕСТ ЗА ₽</div>
+  </div>
+  <div id="shopSkins" class="grid"></div>
+  <div id="shopMods" style="display:none"><div id="modList"></div></div>
+  <div id="shopQuiz" style="display:none">
+    <div class="aiwarn">ИИ НЕ ПОМОЖЕТ — ОТВЕЧАЙ САМ</div>
+    <div class="sub">Проверь знания и заработай: ₽150 за каждый верный ответ, бонус ₽1000 за 10 из 10. Вопросы и варианты ответов перемешиваются каждый раз. Проходить можно сколько угодно.</div>
+    <div class="sub" id="quizStats"></div>
+    <button class="btn" id="bQuizMoney">НАЧАТЬ ТЕСТ</button>
+  </div>
+  <button class="btn sec" id="bShopBack">НАЗАД</button>
+</div>
+<div class="screen" id="intro">
+  <h1 id="introName"></h1>
+  <div class="sub" id="introDesc"></div>
+  <button class="btn" id="bGo">ПОЕХАЛИ</button>
+  <button class="btn sec" id="bIntroBack">НАЗАД</button>
+</div>
+<div class="screen" id="result">
+  <div class="big" id="resTitle"></div>
+  <div class="sub" id="resText"></div>
+  <button class="btn" id="bRetry">ЕЩЁ РАЗ</button>
+  <button class="btn sec" id="bResMenu">К УРОВНЯМ</button>
+</div>
+
+<div class="screen" id="quiz">
+  <h1>ПРОВЕРКА ЗНАНИЙ</h1>
+  <div class="aiwarn">ИИ НЕ ПОМОЖЕТ — ЭТО ЭКЗАМЕН</div>
+  <div class="sub" id="quizTitle"></div>
+  <div class="balance" id="quizScore"></div>
+  <div class="quizbox">
+    <div class="qtimer" id="qtimerWrap"><i id="qtimerFill"></i></div>
+    <div id="quizText"></div>
+    <div id="quizOpts"></div>
+    <div id="quizNote"></div>
+    <button class="btn" id="bQuizNext" disabled style="opacity:.45">ОТВЕТИТЬ</button>
+    <button class="btn" id="bQuizGo" style="display:none">ПРОДОЛЖИТЬ</button>
+    <button class="btn" id="bQuizRetry" style="display:none">ЕЩЁ РАЗ</button>
+    <button class="btn sec" id="bQuizBack">НАЗАД</button>
+  </div>
+</div>
+
+<div id="quizToast"></div>
+<div id="banOverlay"><div class="bcard"><h2>ЭКЗАМЕН ПРЕРВАН</h2><div class="sub">Слишком много уходов со страницы во время теста: больше 2 уходов за минуту.<br>Бан на 5 минут. Перезагрузка страницы не сбрасывает отсчёт.</div><div id="banTime">5:00</div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+'use strict';
+if(typeof THREE==='undefined'){document.getElementById('loadMsg').style.display='none';document.getElementById('errBox').style.display='flex';throw new Error('no three');}
+const $=(i)=>document.getElementById(i);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const dist2=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz;return Math.sqrt(dx*dx+dz*dz);};
+
+// ===== СОХРАНЕНИЕ =====
+const SAVE_KEY='vaz2106_drift3d_v2';
+let save={money:0,unlocked:1,done:{},best:{},skin:'s0',owned:['s0'],mods:{engine:0,drift:0,tires:0},sound:true,quizBest:0,quizBan:0};
+try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s){save=Object.assign(save,s);save.mods=Object.assign({engine:0,drift:0,tires:0},s.mods||{});if(!save.owned.includes('s0'))save.owned.push('s0');}}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+
+// ===== СКИНЫ =====
+const SKINS=[
+{id:'s0', name:'Классика',        price:0,     color:0xc8c8c8},
+{id:'s1', name:'Такси',           price:300,   color:0xffb400, stripe:0x111111},
+{id:'s2', name:'Спорт',           price:500,   color:0xd40000, stripe:0xffffff},
+{id:'s3', name:'Ралли',           price:800,   color:0x1c56c4, stripe:0xffffff},
+{id:'s4', name:'Матовый чёрный',  price:1000,  color:0x1a1a1a, rough:0.95},
+{id:'s5', name:'Металлик',        price:1500,  color:0x9ab3c9, metal:1},
+{id:'s6', name:'Хамелеон',        price:2000,  color:0x7a2bd6, metal:1},
+{id:'s7', name:'Морская волна',   price:2500,  color:0x0f7f8c},
+{id:'s8', name:'Полиция',         price:3000,  color:0x1a3fa0, stripe:0xffffff, glow:0x3355ff},
+{id:'s9', name:'Карбон',          price:3500,  color:0x222228, rough:0.3, metal:1},
+{id:'s10',name:'Изумруд',         price:4000,  color:0x0f9d4a},
+{id:'s11',name:'Неон-зелёный',    price:5000,  color:0x1fbf6a, glow:0x39ff88},
+{id:'s12',name:'Огонь',           price:6000,  color:0xff5a1f, stripe:0xffd23f, glow:0xff4400},
+{id:'s13',name:'Ледяной',         price:8000,  color:0x9fdcff, glow:0x9fdcff},
+{id:'s14',name:'Малиновый',       price:10000, color:0xd61f5c},
+{id:'s15',name:'Золото',          price:12000, color:0xffc63f, metal:1},
+{id:'s16',name:'Дракон',          price:15000, color:0x8a1d1d, stripe:0xffb400, glow:0xff4400},
+{id:'s17',name:'Киберпанк',       price:20000, color:0x14002e, stripe:0x00fff0, glow:0xff00e5},
+{id:'s18',name:'Хэллоуин',        price:30000, color:0x2a1200, glow:0xff7a00},
+{id:'s19',name:'Королевский',     price:50000, color:0x3b0a6e, stripe:0xffd700, glow:0xffd700},
+];
+
+// ===== МОДИФИКАЦИИ =====
+const MODS=[
+{id:'engine',name:'Двигатель',      desc:'+9% максимальной скорости за уровень', costs:[8000,20000,45000,90000,200000]},
+{id:'drift', name:'Дрифт-тюнинг',   desc:'Резче руль и лучший контроль в заносе', costs:[6000,15000,35000,70000,150000]},
+{id:'tires', name:'Спортивные шины', desc:'Быстрее разгон и крепче сцепление',     costs:[5000,12000,28000,60000,120000]},
+];
+
+// ===== УРОВНИ =====
+const LEVELS=[
+{n:'Парковка у магазина',ped:6, target:1500, time:75, reward:200, mu:1,   half:60, sky:['#7ec8f2','#eaf6ff'],fog:'#cfe6f5',fogD:0.0022,sunI:1.15,hemi:0.6, night:false,ground:'#3a3f46'},
+{n:'Ночной город',       ped:8, target:2400, time:75, reward:400, mu:1,   half:60, sky:['#070b18','#16203a'],fog:'#0a1020',fogD:0.011, sunI:0.18,hemi:0.22,night:true, ground:'#23262c'},
+{n:'Зимний двор',        ped:8, target:3300, time:80, reward:600, mu:0.55,half:60, sky:['#aebfd4','#e8eef6'],fog:'#dfe7ef',fogD:0.006, sunI:0.75,hemi:0.7, night:false,ground:'#e6edf4'},
+{n:'Пустыня',            ped:9, target:4200, time:80, reward:800, mu:0.9, half:65, sky:['#f2b25c','#ffe8bd'],fog:'#efd9a8',fogD:0.003, sunI:1.25,hemi:0.5, night:false,ground:'#d9b26a'},
+{n:'Порт',               ped:9, target:5100, time:85, reward:1000,mu:1,   half:65, sky:['#78a7c9','#dfeaf2'],fog:'#c9d8e2',fogD:0.003, sunI:1.0, hemi:0.55,night:false,ground:'#4a4d52'},
+{n:'Стадион',            ped:10,target:6000, time:85, reward:1200,mu:1,   half:65, sky:['#5fa8e0','#d8ecff'],fog:'#cfe4f5',fogD:0.0025,sunI:1.1, hemi:0.6, night:false,ground:'#2e7d32'},
+{n:'Лесная поляна',      ped:10,target:7000, time:85, reward:1600,mu:0.95,half:65, sky:['#79c2f0','#e4f4d8'],fog:'#d2e8cc',fogD:0.004, sunI:1.0, hemi:0.65,night:false,ground:'#3f6d33'},
+{n:'Заброшенный завод',  ped:11,target:8000, time:90, reward:2000,mu:1,   half:65, sky:['#8a7f6e','#c9b79c'],fog:'#a89a82',fogD:0.005, sunI:0.85,hemi:0.45,night:false,ground:'#4d4237'},
+{n:'Гоночный трек',      ped:11,target:9000, time:90, reward:2400,mu:1.05,half:65, sky:['#4f9be0','#dcefff'],fog:'#cfe2f0',fogD:0.0025,sunI:1.1, hemi:0.55,night:false,ground:'#3a3f46'},
+{n:'Пляж',               ped:12,target:10000,time:90, reward:2800,mu:0.8, half:65, sky:['#4fb3e8','#dff4ff'],fog:'#d6ecf7',fogD:0.0022,sunI:1.2, hemi:0.65,night:false,ground:'#ecd9a0'},
+{n:'Неон-квартал',       ped:12,target:11000,time:90, reward:3400,mu:1,   half:65, sky:['#0b0418','#241040'],fog:'#14082a',fogD:0.013, sunI:0.12,hemi:0.3, night:true, ground:'#1c1428'},
+{n:'Деревня',            ped:12,target:12000,time:95, reward:4000,mu:0.95,half:65, sky:['#8ec9ef','#f3ead2'],fog:'#e6dcc2',fogD:0.003, sunI:1.05,hemi:0.6, night:false,ground:'#57713b'},
+{n:'Аэропорт',           ped:13,target:13000,time:95, reward:4600,mu:1.05,half:70, sky:['#5b9fd8','#e2eef8'],fog:'#d2e2ee',fogD:0.0022,sunI:1.1, hemi:0.55,night:false,ground:'#6a6d72'},
+{n:'Хэллоуин',           ped:14,target:14500,time:95, reward:5600,mu:1,   half:65, sky:['#150a04','#3a1c08'],fog:'#1c0e04',fogD:0.012, sunI:0.2, hemi:0.25,night:true, ground:'#2e2620'},
+{n:'Крыша небоскрёба',   ped:16,target:16000,time:100,reward:7000,mu:1,   half:40, sky:['#3f7fd0','#bcd8f5'],fog:'#c8dcf0',fogD:0.002, sunI:1.15,hemi:0.6, night:false,ground:'#565a60'},
+];
+
+// ===== THREE =====
+let renderer,scene,camera,world,dirLight,hemi,skyMesh,sunMesh,stars,snowPts,snowVel=[],headL1,headL2;
+let carGrp=null,carBody,carCabin,stripeMesh,glowMesh,glowLight,frontWheels=[],allWheels=[],wheelSpin=0;
+let circles=[],levelMeshes=[],peds=[];
+const matCache={};
+function matOf(color,o){
+ o=o||{};
+ const key=color+'|'+(o.rough!==undefined?o.rough:'')+'|'+(o.metal||0)+'|'+(o.em||0)+'|'+(o.op||1);
+ if(!matCache[key]){
+  const m=new THREE.MeshStandardMaterial({color:new THREE.Color(color),roughness:o.rough!==undefined?o.rough:0.8,metalness:o.metal||0,
+   emissive:new THREE.Color(o.em||0x000000),emissiveIntensity:o.em?1.4:0,transparent:(o.op||1)<1,opacity:o.op||1});
+  matCache[key]=m;
+ }
+ return matCache[key];
+}
+const winTexCache={};
+function winTex(base){
+ if(winTexCache[base])return winTexCache[base];
+ const c=document.createElement('canvas');c.width=64;c.height=64;const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,64,64);
+ const cols=['#ffe9a8','#cfe8ff','#ffd28a','#fff6d8'];
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){if(Math.random()<0.55){g.fillStyle=cols[Math.floor(Math.random()*cols.length)];g.fillRect(x*8+2,y*8+2,4,5);}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;winTexCache[base]=t;return t;
+}
+function initThree(){
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputEncoding=THREE.sRGBEncoding;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ document.body.appendChild(renderer.domElement);
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,700);
+ world=new THREE.Group();scene.add(world);
+ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+}
+function clearWorld(){
+ for(const m of levelMeshes){if(m.geometry)m.geometry.dispose();}
+ while(world.children.length)world.remove(world.children[0]);
+ levelMeshes=[];circles=[];peds=[];
+}
+function addMesh(geo,mat,x,y,z,ry){
+ const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(ry)m.rotation.y=ry;
+ m.castShadow=true;m.receiveShadow=true;world.add(m);levelMeshes.push(m);return m;
+}
+function box(w,h,d,color,x,y,z,o){
+ return addMesh(new THREE.BoxGeometry(w,h,d),matOf(color,o),x,y,z,o&&o.ry);
+}
+function circlePush(x,z,r){circles.push({x:x,z:z,r:r});}
+function ground(color,size,y){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshStandardMaterial({color:new THREE.Color(color),roughness:0.95}));
+ m.rotation.x=-Math.PI/2;m.position.y=y||0;m.receiveShadow=true;world.add(m);levelMeshes.push(m);return m;
+}
+function line(w,d,x,z,ry){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:0xf2f2f2}));
+ m.rotation.x=-Math.PI/2;m.position.set(x,0.03,z);if(ry)m.rotation.z=ry;world.add(m);levelMeshes.push(m);return m;
+}
+function makeSky(top,bot){
+ const mat=new THREE.ShaderMaterial({side:THREE.BackSide,
+  uniforms:{t:{value:new THREE.Color(top)},b:{value:new THREE.Color(bot)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vP;uniform vec3 t;uniform vec3 b;void main(){float h=clamp(normalize(vP).y*0.5+0.5,0.0,1.0);gl_FragColor=vec4(mix(b,t,pow(h,0.85)),1.0);}'});
+ skyMesh=new THREE.Mesh(new THREE.SphereGeometry(420,24,12),mat);skyMesh.castShadow=false;world.add(skyMesh);levelMeshes.push(skyMesh);
+}
+function sunOrb(color,y){
+ sunMesh=new THREE.Mesh(new THREE.SphereGeometry(9,16,16),new THREE.MeshBasicMaterial({color:color}));
+ sunMesh.position.set(-120,y,180);world.add(sunMesh);levelMeshes.push(sunMesh);
+}
+function wallBoxes(half,color){
+ const h=1.1,t=0.8,L=half*2+2;
+ box(L,h,t,color,0,h/2,-half-t/2);box(L,h,t,color,0,h/2,half+t/2);
+ box(t,h,L,color,-half-t/2,h/2,0);box(t,h,L,color,half+t/2,h/2,0);
+}
+function building(w,h,d,x,z,color,ry,night){
+ const tex=winTex(color);
+ const mat=new THREE.MeshStandardMaterial({color:new THREE.Color(color),roughness:0.9,
+  map:night?tex:null,emissiveMap:night?tex:null,emissive:night?0xffffff:0x000000,emissiveIntensity:night?0.9:0});
+ tex.repeat.set(Math.max(1,Math.round(w/6)),Math.max(1,Math.round(h/6)));
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.position.set(x,h/2,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;
+ world.add(m);levelMeshes.push(m);
+ const long_=Math.max(w,d),short_=Math.min(w,d);
+ const n=Math.max(1,Math.round(long_/5));
+ const horiz=w>=d;
+ const dx=horiz?Math.cos(ry||0):-Math.sin(ry||0);
+ const dz=horiz?-Math.sin(ry||0):Math.cos(ry||0);
+ for(let k=0;k<n;k++){
+  const off=(k-(n-1)/2)*(long_/n);
+  circlePush(x+dx*off,z+dz*off,short_*0.5+0.3);
+ }
+ return m;
+}
+function tree(x,z,s){
+ s=s||1;
+ addMesh(new THREE.CylinderGeometry(0.16*s,0.24*s,1.5*s,6),matOf(0x6b4a2f,{rough:1}),x,0.75*s,z);
+ addMesh(new THREE.SphereGeometry(1.15*s,8,7),matOf(0x2f7d32,{rough:1}),x,1.95*s,z);
+ circlePush(x,z,0.45*s);
+}
+function deadTree(x,z,s){
+ s=s||1;
+ addMesh(new THREE.CylinderGeometry(0.12*s,0.3*s,2.6*s,6),matOf(0x3a2f28,{rough:1}),x,1.3*s,z);
+ const b1=addMesh(new THREE.BoxGeometry(1.6*s,0.1,0.1),matOf(0x3a2f28,{rough:1}),x,2.2*s,z);
+ b1.rotation.z=0.6;const b2=addMesh(new THREE.BoxGeometry(1.3*s,0.1,0.1),matOf(0x3a2f28,{rough:1}),x,1.8*s,z);
+ b2.rotation.z=-0.7;
+ circlePush(x,z,0.35*s);
+}
+function palm(x,z){
+ addMesh(new THREE.CylinderGeometry(0.14,0.22,4.4,7),matOf(0x8a6a42,{rough:1}),x,2.2,z,rand(0,3));
+ for(let i=0;i<6;i++){
+  const leaf=addMesh(new THREE.BoxGeometry(2.4,0.06,0.5),matOf(0x2f9d44,{rough:1}),x,4.4,z);
+  leaf.rotation.y=i*Math.PI/3;leaf.rotation.z=0.45;leaf.translateX(1.0);
+ }
+ circlePush(x,z,0.4);
+}
+function cone(x,z){
+ addMesh(new THREE.ConeGeometry(0.3,0.75,10),matOf(0xff5a1f,{rough:0.7}),x,0.38,z);
+ circlePush(x,z,0.32);
+}
+function barrel(x,z,color){
+ addMesh(new THREE.CylinderGeometry(0.42,0.42,1.1,10),matOf(color||0x8a5a2a,{rough:0.8,metal:0.3}),x,0.55,z);
+ circlePush(x,z,0.45);
+}
+function rock(x,z,s){
+ addMesh(new THREE.DodecahedronGeometry(s||rand(0.7,1.6)),matOf(0x8f8a80,{rough:1}),x,(s||1)*0.5,z,rand(0,3));
+ circlePush(x,z,(s||1)*0.75);
+}
+function container(x,z,ry,color){
+ box(2.5,2.6,6.2,color,x,1.3,z,{ry:ry});
+ circlePush(x+Math.sin(ry)*2,z+Math.cos(ry)*2,1.6);
+ circlePush(x-Math.sin(ry)*2,z-Math.cos(ry)*2,1.6);
+}
+function parkedCar(x,z,ry,color){
+ box(1.7,0.6,4.2,color,x,0.5,z,{ry:ry});
+ box(1.5,0.55,1.9,0x223344,x,1.05,z,{ry:ry});
+ circlePush(x,z,1.7);
+}
+function house(x,z,ry,color){
+ box(6,3,8,color,x,1.5,z,{ry:ry});
+ const roof=addMesh(new THREE.ConeGeometry(5.4,2.4,4),matOf(0x7a3b2f,{rough:1}),x,4.2,z,ry+(Math.PI/4));
+ const dxh=Math.cos(ry||0),dzh=-Math.sin(ry||0);
+ for(let k=0;k<3;k++)circlePush(x+dxh*(k-1)*2.2,z+dzh*(k-1)*2.2,3.1);
+}
+function stand(x,z,len,ry){
+ const m=box(len,4.5,5,0x9aa3ad,x,2.25,z,{ry:ry});
+ const seat=box(len,0.4,3.6,0xd05a2a,x,3.2,z,{ry:ry});
+ seat.position.y=3.3;
+ const n=Math.ceil(len/8);
+ const dx=Math.cos(ry),dz=-Math.sin(ry);
+ for(let k=0;k<n;k++){
+  const off=(k-(n-1)/2)*(len/n);
+  circlePush(x+dx*off,z+dz*off,3.2);
+ }
+}
+function lamp(x,z,color,intens){
+ addMesh(new THREE.CylinderGeometry(0.09,0.12,6,6),matOf(0x555a60,{rough:0.6,metal:0.6}),x,3,z);
+ addMesh(new THREE.SphereGeometry(0.32,10,10),matOf(color,{em:color,rough:0.4}),x,6.1,z);
+ if(intens){const pl=new THREE.PointLight(color,intens,26,2);pl.position.set(x,5.6,z);world.add(pl);levelMeshes.push(pl);}
+ circlePush(x,z,0.25);
+}
+function neonStripe(x,y,z,w,d,color){
+ box(w,0.25,d,color,x,y,z,{em:color});
+}
+function scatter(k,fn,edge){
+ let tries=0,placed=0;
+ while(placed<k&&tries<k*24){
+  tries++;
+  const x=rand(-edge,edge),z=rand(-edge,edge);
+  if(dist2(x,z,0,0)<10)continue;
+  let ok=true;
+  for(const c of circles){if(dist2(x,z,c.x,c.z)<c.r+3.2){ok=false;break;}}
+  if(!ok)continue;
+  fn(x,z);placed++;
+ }
+}
+
+// ===== ПОСТРОЙКА УРОВНЕЙ =====
+function applyTheme(L){
+ scene.fog=new THREE.FogExp2(new THREE.Color(L.fog),L.fogD);
+ hemi=new THREE.HemisphereLight(new THREE.Color(L.sky[0]),new THREE.Color(L.ground),L.hemi);
+ world.add(hemi);levelMeshes.push(hemi);
+ dirLight=new THREE.DirectionalLight(0xfff2dd,L.sunI);
+ dirLight.position.set(-40,60,30);dirLight.castShadow=true;
+ dirLight.shadow.mapSize.set(2048,2048);
+ const s=L.half+25;
+ dirLight.shadow.camera.left=-s;dirLight.shadow.camera.right=s;
+ dirLight.shadow.camera.top=s;dirLight.shadow.camera.bottom=-s;
+ dirLight.shadow.camera.far=220;
+ world.add(dirLight);world.add(dirLight.target);levelMeshes.push(dirLight,dirLight.target);
+ makeSky(L.sky[0],L.sky[1]);
+}
+function addStars(){
+ const g=new THREE.BufferGeometry();const pts=[];
+ for(let i=0;i<400;i++){
+  const a=rand(0,Math.PI*2),r=rand(120,380),y=rand(60,320);
+  pts.push(Math.cos(a)*r,y,Math.sin(a)*r);
+ }
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+ stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe0ff,size:1.4,sizeAttenuation:false}));
+ world.add(stars);levelMeshes.push(stars);
+}
+function addSnow(){
+ const g=new THREE.BufferGeometry();const pts=[];snowVel=[];
+ for(let i=0;i<900;i++){pts.push(rand(-80,80),rand(0,40),rand(-80,80));snowVel.push(rand(1.2,3.2));}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+ snowPts=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.22,transparent:true,opacity:0.9}));
+ world.add(snowPts);levelMeshes.push(snowPts);
+}
+function buildLevel(i){
+ clearWorld();
+ const L=LEVELS[i];
+ applyTheme(L);
+ ground(L.ground,(L.half+8)*2);
+ if(i!==14)wallBoxes(L.half,0x707880);
+ sunOrb(L.night?0xdfe8ff:0xfff3c0,L.night?70:55);
+ if(L.night)addStars();
+ headL1.visible=headL2.visible=L.night;
+ // ===== арены =====
+ if(i===0){ // Парковка у магазина
+  for(let x=-28;x<=28;x+=7)line(0.3,5.5,x,18);
+  line(56,0.4,0,24);line(56,0.4,0,12);
+  building(22,7,12,-36,-40,'#e8e4da');
+  box(10,1.4,0.5,0xff7a1a,-36,6.6,-34.2,{em:0xff7a1a});
+  box(0.6,3.2,0.6,0x555a60,-28,1.6,-33.5);
+  parkedCar(-10,32,0.3,0x4466aa);parkedCar(-2,32,-0.2,0xaa4444);parkedCar(6,32,0.1,0x44aa66);parkedCar(14,32,-0.3,0xdddddd);
+  scatter(6,(x,z)=>cone(x,z),44);
+  lamp(-40,-10,0xfff2c8);lamp(40,10,0xfff2c8);
+ }
+ if(i===1){ // Ночной город
+  const hs=[['#2a3040',18,30],['#3a3450',26,40],['#222a3a',14,24]];
+  for(let k=0;k<10;k++){
+   const a=k/10*Math.PI*2,r=L.half+18;
+   const h=hs[k%3];
+   building(rand(10,18),h[1],rand(10,18),Math.cos(a)*r,Math.sin(a)*r,h[0],0,true);
+  }
+  building(14,18,14,-30,-30,'#2c3350',0.4,true);
+  building(12,24,12,30,-28,'#3a2c50',0.2,true);
+  lamp(-18,-18,0xffd88a,0.9);lamp(18,18,0xffd88a,0.9);lamp(-18,18,0xffd88a,0.7);lamp(18,-18,0xffd88a,0.7);
+  scatter(8,(x,z)=>cone(x,z),46);
+ }
+ if(i===2){ // Зимний двор
+  house(-34,-34,0,'#b8c4d4');house(34,-30,0.5,'#c4b8a8');house(-30,32,0.9,'#a8b8c8');
+  scatter(9,(x,z)=>tree(x,z,rand(0.9,1.4)),50);
+  for(const c of circles)if(c.r>0.5){const t=levelMeshes[levelMeshes.length-1];}
+  scatter(4,(x,z)=>{addMesh(new THREE.SphereGeometry(0.8,10,10),matOf(0xf2f6fa,{rough:1}),x,0.4,z);circlePush(x,z,0.8);},46);
+  scatter(5,(x,z)=>cone(x,z),44);
+ }
+ if(i===3){ // Пустыня
+  scatter(9,(x,z)=>rock(x,z,rand(0.8,2.2)),52);
+  scatter(7,(x,z)=>{
+   addMesh(new THREE.CylinderGeometry(0.35,0.4,2.4,8),matOf(0x3f8f4a,{rough:1}),x,1.2,z);
+   circlePush(x,z,0.45);
+  },50);
+  const pyr=addMesh(new THREE.ConeGeometry(12,11,4),matOf(0xc9a05a,{rough:1}),46,5.5,46,Math.PI/4);
+  circlePush(46,46,11);
+ }
+ if(i===4){ // Порт
+  const cols=[0xc23b2f,0x2f6fc2,0x2fa05a,0xd08a2a,0x8a8f96];
+  scatter(13,(x,z)=>container(x,z,rand(0,Math.PI),cols[Math.floor(Math.random()*cols.length)]),52);
+  box(2.2,26,2.2,0xc2a23b,-46,13,-46);box(2.2,26,2.2,0xc2a23b,-24,13,-46);
+  box(30,1.6,2.2,0xc2a23b,-35,26,-46);
+  circlePush(-46,-46,2.2);circlePush(-24,-46,2.2);circlePush(-35,-46,12);
+ }
+ if(i===5){ // Стадион
+  stand(0,-44,70,0);stand(0,44,70,0);stand(-44,0,70,Math.PI/2);stand(44,0,70,Math.PI/2);
+  for(const p of [[-30,-30],[30,-30],[-30,30],[30,30]])lamp(p[0],p[1],0xffffff,0.5);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(7,7.5,40),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.04;world.add(ring);levelMeshes.push(ring);
+  scatter(5,(x,z)=>cone(x,z),40);
+ }
+ if(i===6){ // Лесная поляна
+  scatter(24,(x,z)=>tree(x,z,rand(0.8,1.7)),54);
+  scatter(6,(x,z)=>rock(x,z,rand(0.7,1.4)),50);
+  scatter(4,(x,z)=>cone(x,z),44);
+ }
+ if(i===7){ // Заброшенный завод
+  building(30,12,20,-34,-38,'#5a4a3a');
+  const pipe=addMesh(new THREE.CylinderGeometry(0.9,0.9,22,10),matOf(0x6a5a4a,{rough:0.8,metal:0.5}),-34,16,-38);
+  pipe.rotation.z=Math.PI/2;
+  scatter(12,(x,z)=>barrel(x,z,[0x8a5a2a,0x7a3b2f,0x55606a][Math.floor(Math.random()*3)]),52);
+  scatter(6,(x,z)=>{box(1.4,1.1,1.4,0x8a7a5a,x,0.55,z,{ry:rand(0,3)});circlePush(x,z,1.0);},50);
+  scatter(3,(x,z)=>cone(x,z),46);
+ }
+ if(i===8){ // Гоночный трек
+  for(let z=-55;z<=55;z+=6){box(1.2,0.5,3,0xd02a2a,-14,0.25,z);box(1.2,0.5,3,0xf2f2f2,-14,0.25,z+3);box(1.2,0.5,3,0xd02a2a,14,0.25,z);box(1.2,0.5,3,0xf2f2f2,14,0.25,z+3);}
+  scatter(10,(x,z)=>{addMesh(new THREE.CylinderGeometry(0.55,0.55,0.9,10),matOf(0x1a1a1a,{rough:1}),x,0.45,z);circlePush(x,z,0.6);},46);
+  stand(0,-52,50,0);
+  lamp(-40,40,0xffffff,0.5);lamp(40,-40,0xffffff,0.5);
+ }
+ if(i===9){ // Пляж
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x2f8fc9,roughness:0.2,metalness:0.1,transparent:true,opacity:0.92}));
+  water.rotation.x=-Math.PI/2;water.position.y=-0.35;world.add(water);levelMeshes.push(water);
+  const sand=ground('#ecd9a0',(L.half+2)*2,0.02);levelMeshes.push(sand);
+  scatter(7,(x,z)=>palm(x,z),54);
+  scatter(5,(x,z)=>{
+   addMesh(new THREE.CylinderGeometry(0.05,0.05,2.4,6),matOf(0xd8d8d8),x,1.2,z);
+   addMesh(new THREE.ConeGeometry(1.7,1.0,10),matOf([0xd04a4a,0x4a7ad0,0xe0c040][Math.floor(Math.random()*3)],{rough:1}),x,2.6,z);
+   circlePush(x,z,0.5);
+  },50);
+  scatter(4,(x,z)=>cone(x,z),44);
+ }
+ if(i===10){ // Неон-квартал
+  for(let k=0;k<9;k++){
+   const a=k/9*Math.PI*2,r=L.half+16;
+   const b=building(rand(10,16),rand(16,30),rand(10,16),Math.cos(a)*r,Math.sin(a)*r,'#161024',0,k?true:true);
+   const nc=k%2?0xff2bd6:0x00e5ff;
+   neonStripe(Math.cos(a)*r,3,Math.sin(a)*r,0.4,0.4,nc);
+  }
+  neonStripe(-30,2.5,-30,14,0.4,0xff2bd6);neonStripe(30,2.5,30,14,0.4,0x00e5ff);
+  neonStripe(-30,4.5,30,0.4,14,0x7a2bff);neonStripe(30,4.5,-30,0.4,14,0x39ff88);
+  lamp(-18,-18,0xff2bd6,1.0);lamp(18,18,0x00e5ff,1.0);lamp(-18,18,0x7a2bff,0.8);lamp(18,-18,0x39ff88,0.8);
+  scatter(6,(x,z)=>cone(x,z),46);
+ }
+ if(i===11){ // Деревня
+  house(-34,-20,0.2,'#c8b89a');house(-34,20,-0.3,'#b8a88a');house(34,-20,0.4,'#c4b098');house(34,20,-0.2,'#b0a090');house(0,-44,0,'#bcae92');
+  for(let x=-24;x<=24;x+=2.2)box(0.18,1.0,0.18,0x8a6a42,x,0.5,26);
+  box(48,0.14,0.14,0x8a6a42,0,0.9,26);
+  scatter(6,(x,z)=>{addMesh(new THREE.SphereGeometry(1.0,10,10),matOf(0xe0c040,{rough:1}),x,0.8,z);circlePush(x,z,1.0);},50);
+  scatter(5,(x,z)=>cone(x,z),44);
+  lamp(-10,0,0xffe2a8);lamp(10,0,0xffe2a8);
+ }
+ if(i===12){ // Аэропорт
+  box(26,9,20,0xb8bec8,-40,4.5,-40);
+  const roof2=addMesh(new THREE.CylinderGeometry(10,10,26,14,1,false,0,Math.PI),matOf(0xc8ccd4,{rough:0.6,metal:0.3}),-40,9,-40);
+  roof2.rotation.z=Math.PI/2;roof2.rotation.y=Math.PI/2;
+  for(let k=0;k<5;k++)circlePush(-40+(k-2)*5.2,-40,3.4);
+  addMesh(new THREE.CylinderGeometry(2.2,2.6,14,10),matOf(0xd0d4da,{rough:0.7}),36,7,-30);
+  box(6,4,6,0x334a66,36,16,-30);
+  circlePush(36,-30,4.2);
+  for(let z=-60;z<=60;z+=10)line(0.5,6,0,z);
+  line(30,0.5,-8,0,0);line(30,0.5,8,0,0);
+  scatter(8,(x,z)=>cone(x,z),58);
+  parkedCar(20,20,0.4,0xf2f2f2);
+ }
+ if(i===13){ // Хэллоуин
+  addStars();
+  scatter(10,(x,z)=>{
+   addMesh(new THREE.SphereGeometry(0.55,10,10),matOf(0xff7a1a,{em:0xff5a00,rough:0.8}),x,0.5,z);
+   addMesh(new THREE.CylinderGeometry(0.07,0.09,0.3,6),matOf(0x3a5a2a,{rough:1}),x,1.05,z);
+   circlePush(x,z,0.6);
+  },50);
+  scatter(10,(x,z)=>deadTree(x,z,rand(0.9,1.4)),52);
+  scatter(8,(x,z)=>{const g=box(0.7,1.0,0.2,0x9a9a92,x,0.5,z,{ry:rand(0,3)});g.rotation.x=rand(-0.15,0.15);circlePush(x,z,0.5);},50);
+  lamp(-16,-16,0xff7a1a,0.8);lamp(16,16,0xff7a1a,0.8);
+ }
+ if(i===14){ // Крыша небоскрёба
+  const ring=new THREE.Mesh(new THREE.RingGeometry(8,8.6,40),new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.05;world.add(ring);levelMeshes.push(ring);
+  box(3,1.4,3,0x6a7076,-16,0.7,-10);box(2.2,1.0,2.2,0x6a7076,18,0.5,14);box(4,0.8,2,0x7a8086,-10,0.4,16);
+  circlePush(-16,-10,2.4);circlePush(18,14,1.8);circlePush(-10,16,2.6);
+  box(2,0.9,2,0x6a7076,8,0.45,-18);circlePush(8,-18,1.8);
+  for(let k=0;k<26;k++){
+   const a=k/26*Math.PI*2,r=rand(70,150),h=rand(20,70);
+   const b=box(rand(10,22),h,rand(10,22),['#2c3350','#3a4058','#232a3e'][k%3],Math.cos(a)*r,-h/2+rand(-8,2),Math.sin(a)*r);
+   b.castShadow=false;
+  }
+ }
+ // ===== пешеходы =====
+ const pedBodyGeo=new THREE.CylinderGeometry(0.16,0.2,0.85,8);
+ const pedHeadGeo=new THREE.SphereGeometry(0.14,8,8);
+ const cols=[0xd94f4f,0x4f7dd9,0x4fd97d,0xd9c84f,0xd94fb4,0x8f8f8f,0x4fd9d0,0xef8f3f];
+ for(let k=0;k<L.ped;k++){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(pedBodyGeo,matOf(cols[k%cols.length],{rough:0.9}));
+  body.position.y=0.55;body.castShadow=true;g.add(body);
+  const head=new THREE.Mesh(pedHeadGeo,matOf(0xe8b98f,{rough:0.9}));
+  head.position.y=1.1;head.castShadow=true;g.add(head);
+  let x,z,ok=false;
+  for(let t=0;t<30&&!ok;t++){
+   x=rand(-L.half*0.8,L.half*0.8);z=rand(-L.half*0.8,L.half*0.8);
+   if(dist2(x,z,car.x,car.z)<10)continue;
+   ok=true;for(const c of circles){if(dist2(x,z,c.x,c.z)<c.r+1){ok=false;break;}}
+  }
+  if(!ok){x=0;z=-L.half*0.7;}
+  g.position.set(x,0,z);world.add(g);
+  peds.push({m:g,x:x,z:z,dir:rand(0,Math.PI*2),spd:rand(0.4,1.1),t:rand(1,4),ph:rand(0,6)});
+ }
+}
+
+// ===== МАШИНА =====
+function makeCar(){
+ carGrp=new THREE.Group();
+ carBody=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.55,4.2),new THREE.MeshStandardMaterial({color:0xc8c8c8,roughness:0.35,metalness:0.4}));
+ carBody.position.y=0.62;carBody.castShadow=true;carGrp.add(carBody);
+ carCabin=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.52,1.9),new THREE.MeshStandardMaterial({color:0x18202c,roughness:0.15,metalness:0.6}));
+ carCabin.position.set(0,1.12,-0.15);carCabin.castShadow=true;carGrp.add(carCabin);
+ const chrome=matOf(0xd8dde2,{rough:0.25,metal:0.9});
+ box2(carGrp,new THREE.BoxGeometry(1.78,0.18,0.3),chrome,0,0.35,2.05);
+ box2(carGrp,new THREE.BoxGeometry(1.78,0.18,0.3),chrome,0,0.35,-2.05);
+ const hlm=matOf(0xfff3c0,{em:0xfff3c0,rough:0.3});
+ box2(carGrp,new THREE.BoxGeometry(0.42,0.2,0.1),hlm,-0.6,0.68,2.11);
+ box2(carGrp,new THREE.BoxGeometry(0.42,0.2,0.1),hlm,0.6,0.68,2.11);
+ const tlm=matOf(0xff2a2a,{em:0xff2a2a,rough:0.3});
+ box2(carGrp,new THREE.BoxGeometry(0.42,0.2,0.1),tlm,-0.6,0.68,-2.11);
+ box2(carGrp,new THREE.BoxGeometry(0.42,0.2,0.1),tlm,0.6,0.68,-2.11);
+ stripeMesh=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.04,4.22),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.5}));
+ stripeMesh.position.set(0,0.92,0);stripeMesh.visible=false;carGrp.add(stripeMesh);
+ glowMesh=new THREE.Mesh(new THREE.PlaneGeometry(3.2,5.6),new THREE.MeshBasicMaterial({color:0x39ff88,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false}));
+ glowMesh.rotation.x=-Math.PI/2;glowMesh.position.y=0.06;glowMesh.visible=false;carGrp.add(glowMesh);
+ glowLight=new THREE.PointLight(0x39ff88,0,7,2);glowLight.position.y=0.4;carGrp.add(glowLight);
+ headL1=new THREE.SpotLight(0xfff2d8,0,40,0.5,0.4,1.2);headL1.position.set(-0.6,0.7,2.1);
+ headL1.target.position.set(-0.6,0,14);carGrp.add(headL1);carGrp.add(headL1.target);
+ headL2=new THREE.SpotLight(0xfff2d8,0,40,0.5,0.4,1.2);headL2.position.set(0.6,0.7,2.1);
+ headL2.target.position.set(0.6,0,14);carGrp.add(headL2);carGrp.add(headL2.target);
+ const wg=new THREE.CylinderGeometry(0.33,0.33,0.24,14);
+ const wm=matOf(0x1c1c1e,{rough:0.9});
+ const hub=new THREE.CylinderGeometry(0.14,0.14,0.26,8);
+ const hm=matOf(0xc8ccd2,{rough:0.3,metal:0.8});
+ const pos=[[-0.82,1.45],[0.82,1.45],[-0.82,-1.45],[0.82,-1.45]];
+ for(let k=0;k<4;k++){
+  const grp=new THREE.Group();grp.rotation.order='YXZ';
+  const cyl=new THREE.Mesh(wg,wm);cyl.rotation.z=Math.PI/2;grp.add(cyl);
+  const h=new THREE.Mesh(hub,hm);h.rotation.z=Math.PI/2;grp.add(h);
+  grp.position.set(pos[k][0],0.33,pos[k][1]);
+  carGrp.add(grp);allWheels.push(grp);
+  if(k<2)frontWheels.push(grp);
+ }
+ scene.add(carGrp);
+ applySkin();
+}
+function box2(parent,geo,mat,x,y,z){
+ const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;
+}
+function applySkin(){
+ const s=SKINS.find(k=>k.id===save.skin)||SKINS[0];
+ carBody.material.color.set(s.color);
+ carBody.material.roughness=s.rough!==undefined?s.rough:0.35;
+ carBody.material.metalness=s.metal?0.85:0.4;
+ if(s.stripe){stripeMesh.visible=true;stripeMesh.material.color.set(s.stripe);}else stripeMesh.visible=false;
+ if(s.glow){glowMesh.visible=true;glowMesh.material.color.set(s.glow);glowLight.color.set(s.glow);glowLight.intensity=0.9;}
+ else{glowMesh.visible=false;glowLight.intensity=0;}
+}
+
+// ===== СЛЕДЫ И ДЫМ =====
+let marks=[],markIdx=0,markT=0,smokes=[],smokeIdx=0,smokeT=0;
+function initFx(){
+ for(let k=0;k<360;k++){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.26,1.3),new THREE.MeshBasicMaterial({color:0x0c0c0c,transparent:true,opacity:0.42,depthWrite:false}));
+  m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.visible=false;m.position.y=0.021;
+  scene.add(m);marks.push(m);
+ }
+ const cv=document.createElement('canvas');cv.width=64;cv.height=64;
+ const g=cv.getContext('2d');const gr=g.createRadialGradient(32,32,4,32,32,30);
+ gr.addColorStop(0,'rgba(220,220,220,0.55)');gr.addColorStop(1,'rgba(220,220,220,0)');
+ g.fillStyle=gr;g.fillRect(0,0,64,64);
+ const tex=new THREE.CanvasTexture(cv);
+ for(let k=0;k<40;k++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0}));
+  sp.visible=false;scene.add(sp);smokes.push({s:sp,life:0});
+ }
+}
+function fxSpawn(dt,drifting){
+ markT+=dt;smokeT+=dt;
+ if(drifting&&state.carSpeed>6){
+  const a=car.a,sa=Math.sin(a),ca=Math.cos(a);
+  const offs=[[-0.78,-1.45],[0.78,-1.45]];
+  if(markT>0.028){
+   markT=0;
+   for(const o of offs){
+    const m=marks[markIdx];markIdx=(markIdx+1)%marks.length;
+    m.position.x=car.x+o[0]*ca+o[1]*sa;
+    m.position.z=car.z-o[0]*sa+o[1]*ca;
+    m.rotation.y=a;m.visible=true;
+   }
+  }
+  if(smokeT>0.05){
+   smokeT=0;
+   const sp=smokes[smokeIdx];smokeIdx=(smokeIdx+1)%smokes.length;
+   sp.life=0.75;
+   sp.s.position.set(car.x-sa*1.8+rand(-0.4,0.4),0.35,car.z-ca*1.8+rand(-0.4,0.4));
+   sp.s.scale.set(1,1,1);sp.s.visible=true;
+  }
+ }
+ for(const sp of smokes){
+  if(sp.life>0){
+   sp.life-=dt;
+   const t=1-sp.life/0.75;
+   sp.s.material.opacity=0.5*(1-t);
+   sp.s.scale.setScalar(1+t*2.4);
+   sp.s.position.y+=dt*1.1;
+   if(sp.life<=0)sp.s.visible=false;
+  }
+ }
+}
+
+// ===== ФИЗИКА =====
+const car={x:0,z:10,a:0,vx:0,vz:0,steer:0};
+let state={playing:false,cur:0,score:0,comboPts:0,comboTime:0,mult:1,timeLeft:0,timerOn:false,carSpeed:0,drifting:false,slip:0,lastDrift:0,shake:0};
+function stepCar(dt){
+ const m=save.mods;
+ const maxSpd=32*(1+0.09*m.engine);
+ const accel=13*(1+0.08*m.tires);
+ const steerMax=2.2*(1+0.10*m.drift);
+ let th=0,st=0;
+ if(keys.ArrowUp||keys.KeyW||(joyActive&&joy.y<-0.35))th=1;
+ if(keys.ArrowDown||keys.KeyS||(joyActive&&joy.y>0.35))th=-1;
+ if(keys.ArrowLeft||keys.KeyA||(joyActive&&joy.x<-0.25))st=1;
+ if(keys.ArrowRight||keys.KeyD||(joyActive&&joy.x>0.25))st=-1;
+ if(!state.timerOn&&th!==0)state.timerOn=true;
+ const hb=keys.Space||touchDrift;
+ const sa=Math.sin(car.a),ca=Math.cos(car.a);
+ const spdF=car.vx*sa+car.vz*ca;
+ let lat=car.vx*ca-car.vz*sa;
+ const sf=clamp(spdF/12,-1,1);
+ car.a+=st*steerMax*sf*dt*(hb?1.5:1);
+ car.steer=st;
+ const slip=Math.abs(Math.atan2(lat,Math.abs(spdF)+0.5));
+ const drifting=slip>0.22&&Math.abs(spdF)>6;
+ let grip;
+ if(hb)grip=1.5;
+ else if(drifting)grip=4.0+0.25*m.drift;
+ else grip=7.5+0.2*m.tires;
+ grip*=LEVELS[state.cur].mu;
+ lat*=Math.exp(-grip*dt);
+ let ns=spdF;
+ if(th>0)ns+=accel*(0.7+0.3*LEVELS[state.cur].mu)*dt;
+ else if(th<0){if(spdF>1)ns-=24*dt;else ns-=accel*0.5*dt;}
+ if(hb)ns*=Math.exp(-1.4*dt);
+ ns*=Math.exp(-0.28*dt);
+ ns=clamp(ns,-11,maxSpd);
+ car.vx=ns*sa+lat*ca;
+ car.vz=ns*ca-lat*sa;
+ car.x+=car.vx*dt;car.z+=car.vz*dt;
+ state.carSpeed=Math.abs(ns);
+ state.drifting=drifting;
+ state.slip=Math.atan2(lat,Math.abs(ns)+0.5);
+ collide();
+}
+function crash(imp){
+ state.shake=Math.min(1,imp/22);
+ $('flashRed').style.opacity=0.9;setTimeout(()=>{$('flashRed').style.opacity=0;},130);
+ if(imp>8.5){
+  if(state.comboPts>0)flash('КОМБО СГОРЕЛО!');
+  state.comboPts=0;state.comboTime=0;state.mult=1;
+ }
+}
+function collide(){
+ const R=1.15;
+ for(const c of circles){
+  const d=dist2(car.x,car.z,c.x,c.z);
+  const min=c.r+R;
+  if(d<min&&d>0.0001){
+   const nx=(car.x-c.x)/d,nz=(car.z-c.z)/d;
+   car.x=c.x+nx*min;car.z=c.z+nz*min;
+   const imp=Math.abs(car.vx*nx+car.vz*nz);
+   if(imp>0){car.vx-=nx*imp*1.4;car.vz-=nz*imp*1.4;car.vx*=0.5;car.vz*=0.5;}
+   if(imp>7)crash(imp);
+  }
+ }
+ const L=LEVELS[state.cur];
+ if(state.cur===14){
+  if(Math.abs(car.x)>L.half+2.5||Math.abs(car.z)>L.half+2.5){
+   if(state.comboPts>0)flash('УПАЛ! КОМБО СГОРЕЛО');
+   state.comboPts=0;state.comboTime=0;state.mult=1;
+   resetCar();
+  }
+ }else{
+  if(Math.abs(car.x)>L.half-1.4){const imp=Math.abs(car.vx);car.x=clamp(car.x,-L.half+1.4,L.half-1.4);car.vx*=-0.45;if(imp>7)crash(imp);}
+  if(Math.abs(car.z)>L.half-1.4){const imp=Math.abs(car.vz);car.z=clamp(car.z,-L.half+1.4,L.half-1.4);car.vz*=-0.45;if(imp>7)crash(imp);}
+ }
+}
+function resetCar(){
+ car.x=0;car.z=10;car.a=0;car.vx=0;car.vz=0;
+}
+
+// ===== ПЕШЕХОДЫ =====
+function stepPeds(dt){
+ const L=LEVELS[state.cur];
+ for(const p of peds){
+  p.t-=dt;
+  if(p.t<=0){p.t=rand(2,5);p.dir=rand(0,Math.PI*2);p.spd=rand(0.4,1.2);}
+  const d=dist2(p.x,p.z,car.x,car.z);
+  if(d<9&&state.carSpeed>4){p.dir=Math.atan2(p.x-car.x,p.z-car.z);p.spd=3.4;}
+  p.x+=Math.sin(p.dir)*p.spd*dt;
+  p.z+=Math.cos(p.dir)*p.spd*dt;
+  if(Math.abs(p.x)>L.half*0.92||Math.abs(p.z)>L.half*0.92){
+   p.x=clamp(p.x,-L.half*0.92,L.half*0.92);p.z=clamp(p.z,-L.half*0.92,L.half*0.92);
+   p.dir=Math.atan2(-p.x,-p.z)+rand(-0.5,0.5);
+  }
+  p.ph+=dt*(p.spd>2?11:6);
+  p.m.position.set(p.x,Math.abs(Math.sin(p.ph))*0.06,p.z);
+  p.m.rotation.y=p.dir;
+  if(d<1.25&&state.carSpeed>3.5){
+   state.score=Math.max(0,state.score-300);
+   flash('-300! ПЕШЕХОД');
+   state.comboPts=0;state.comboTime=0;state.mult=1;
+   let nx=0,nz=0;
+   for(let t=0;t<30;t++){
+    nx=rand(-L.half*0.8,L.half*0.8);nz=rand(-L.half*0.8,L.half*0.8);
+    if(dist2(nx,nz,car.x,car.z)>14)break;
+   }
+   p.x=nx;p.z=nz;p.m.position.set(nx,0,nz);
+   state.shake=Math.min(1,state.shake+0.5);
+   crash(9);
+  }
+ }
+}
+
+// ===== ОЧКИ И ДЕНЬГИ =====
+function updateScore(dt){
+ const now=performance.now()/1000;
+ if(state.drifting){
+  state.comboTime+=dt;
+  const gain=(6+state.carSpeed*1.5+Math.abs(state.slip)*55)*state.mult*dt;
+  state.score+=gain;state.comboPts+=gain;
+  state.mult=Math.min(5,1+Math.floor(state.comboTime/2.5));
+  state.lastDrift=now;
+ }else if(state.comboPts>0&&now-state.lastDrift>1.4){
+  bankCombo();
+ }
+ if(state.timerOn){
+  state.timeLeft-=dt;
+  if(state.score>=LEVELS[state.cur].target)missionDone(true);
+  else if(state.timeLeft<=0)missionDone(false);
+ }
+}
+function bankCombo(){
+ if(state.mult>=2){
+  const m=Math.round(state.comboPts/40);
+  if(m>0){save.money+=m;persist();flash('+'+m+' ₽');}
+ }
+ state.comboPts=0;state.comboTime=0;state.mult=1;
+}
+function missionDone(ok){
+ bankCombo();
+ state.playing=false;state.timerOn=false;
+ const L=LEVELS[state.cur];
+ if(ok){
+  save.money+=L.reward;
+  save.done[state.cur]=1;
+  save.unlocked=Math.max(save.unlocked,Math.min(15,state.cur+2));
+ }
+ save.best[state.cur]=Math.max(save.best[state.cur]||0,Math.floor(state.score));
+ persist();
+ $('resTitle').className=ok?'ok':'no';
+ $('resTitle').textContent=ok?'ЗАДАНИЕ ВЫПОЛНЕНО!':'ЗАДАНИЕ ПРОВАЛЕНО';
+ $('resText').textContent=ok?('Награда: ₽'+L.reward+'. Очки: '+Math.floor(state.score)+'. Всего ₽'+save.money):('Набрано '+Math.floor(state.score)+' из '+L.target+' очков. Попробуй ещё — и прокачай тюнинг.');
+ showScreen('result');
+ $('hud').style.display='none';
+ document.exitFullscreen&&document.fullscreenElement&&document.exitFullscreen();
+}
+let flashT=null;
+function flash(t){
+ const f=$('flash');f.textContent=t;f.style.opacity=1;
+ if(flashT)clearTimeout(flashT);
+ flashT=setTimeout(()=>{f.style.opacity=0;},1100);
+}
+
+// ===== КАМЕРА =====
+const camPos=new THREE.Vector3(0,5,-10);
+let fovCur=62;
+function updateCamera(dt){
+ const sa=Math.sin(car.a),ca=Math.cos(car.a);
+ const tx=car.x-sa*8.5,tz=car.z-ca*8.5;
+ const k=1-Math.exp(-4.5*dt);
+ camPos.x+=(tx-camPos.x)*k;
+ camPos.y+=(4.3-camPos.y)*k;
+ camPos.z+=(tz-camPos.z)*k;
+ camera.position.copy(camPos);
+ if(state.shake>0.01){
+  camera.position.x+=rand(-1,1)*state.shake*0.5;
+  camera.position.y+=rand(-1,1)*state.shake*0.3;
+  state.shake*=Math.exp(-5*dt);
+ }
+ camera.lookAt(car.x+sa*3,1.3,car.z+ca*3);
+ const fovT=62+clamp(state.carSpeed-14,0,20)*0.6;
+ fovCur+=(fovT-fovCur)*Math.min(1,3*dt);
+ camera.fov=fovCur;camera.updateProjectionMatrix();
+}
+function syncCar(){
+ carGrp.position.set(car.x,0,car.z);
+ carGrp.rotation.y=car.a;
+ const lat=car.vx*Math.cos(car.a)-car.vz*Math.sin(car.a);
+ carBody.rotation.z=clamp(-lat*0.028,-0.13,0.13);
+ carCabin.rotation.z=clamp(-lat*0.028,-0.13,0.13);
+ const steer=car.steer*0.45;
+ for(const w of frontWheels)w.rotation.y=steer;
+ wheelSpin+=state.carSpeed/0.33*0.016;
+ for(const w of allWheels)w.rotation.x=wheelSpin;
+}
+
+// ===== ЦИКЛ =====
+const clock=new THREE.Clock();
+function tick(){
+ requestAnimationFrame(tick);
+ const dt=Math.min(clock.getDelta(),0.05);
+ if(state.playing){
+  stepCar(dt);
+  stepPeds(dt);
+  updateScore(dt);
+  updateHud();
+ }
+ if(carGrp){syncCar();updateCamera(dt);}
+ fxSpawn(dt,state.playing&&state.drifting);
+ if(snowPts){
+  const pos=snowPts.geometry.attributes.position;
+  for(let i=0;i<snowVel.length;i++){
+   let y=pos.getY(i)-snowVel[i]*dt;
+   if(y<0)y=38;
+   pos.setY(i,y);
+   let x=pos.getX(i)+Math.sin(i+performance.now()*0.0002)*dt*0.6;
+   pos.setX(i,x);
+  }
+  pos.needsUpdate=true;
+  snowPts.position.set(camera.position.x*0.5,0,camera.position.z*0.5);
+ }
+ if(stars)stars.position.set(camera.position.x,0,camera.position.z);
+ if(skyMesh)skyMesh.position.set(camera.position.x,0,camera.position.z);
+ if(sunMesh)sunMesh.position.set(camera.position.x-120,sunMesh.position.y,camera.position.z+180);
+ audioTick();
+ renderer.render(scene,camera);
+}
+function updateHud(){
+ $('hudScore').textContent='ОЧКИ: '+Math.floor(state.score);
+ $('hudCombo').textContent=state.comboPts>0?('КОМБО ×'+state.mult):'КОМБО: —';
+ $('hudMoney').textContent='₽ '+save.money;
+ $('speedo').textContent=Math.round(state.carSpeed*3.6)+' км/ч';
+ const L=LEVELS[state.cur];
+ $('mProgress').style.width=Math.min(100,state.score/L.target*100)+'%';
+ $('mText').textContent=Math.floor(state.score)+' / '+L.target+' · '+Math.max(0,Math.ceil(state.timeLeft))+' с';
+}
+
+// ===== ЗВУК =====
+let actx=null,osc=null,gainN=null;
+function initAudio(){
+ if(actx)return;
+ try{
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  osc=actx.createOscillator();osc.type='sawtooth';osc.frequency.value=60;
+  gainN=actx.createGain();gainN.gain.value=0;
+  osc.connect(gainN);gainN.connect(actx.destination);osc.start();
+ }catch(e){}
+}
+function audioTick(){
+ if(!osc)return;
+ const on=save.sound&&state.playing;
+ osc.frequency.value=55+state.carSpeed*4.5+(state.drifting?25:0);
+ gainN.gain.value=on?0.018+Math.min(0.02,state.carSpeed*0.001):0;
+}
+$('btnSound').addEventListener('click',()=>{
+ save.sound=!save.sound;persist();
+ $('btnSound').textContent=save.sound?'🔊':'🔇';
+ if(save.sound)initAudio();
+});
+
+// ===== УПРАВЛЕНИЕ =====
+const keys={};
+window.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='Space')e.preventDefault();
+ if(e.code==='KeyR'&&state.playing)resetCar();
+});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+const joy={x:0,y:0};let joyActive=false,joyId=null,jc={x:0,y:0},touchDrift=false;
+const joyEl=$('joy'),knob=$('joyKnob');
+function moveJoy(e){
+ const dx=e.clientX-jc.x,dy=e.clientY-jc.y;
+ const max=52,d=Math.min(max,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+ joy.x=Math.cos(a)*d/max;joy.y=Math.sin(a)*d/max;
+ knob.style.transform='translate(-50%,-50%) translate('+(Math.cos(a)*d)+'px,'+(Math.sin(a)*d)+'px)';
+}
+joyEl.addEventListener('pointerdown',e=>{
+ joyActive=true;joyId=e.pointerId;
+ const r=joyEl.getBoundingClientRect();
+ jc={x:r.left+r.width/2,y:r.top+r.height/2};
+ moveJoy(e);e.preventDefault();initAudio();
+});
+window.addEventListener('pointermove',e=>{if(joyActive&&e.pointerId===joyId)moveJoy(e);});
+window.addEventListener('pointerup',e=>{
+ if(e.pointerId===joyId){joyActive=false;joy.x=0;joy.y=0;knob.style.transform='translate(-50%,-50%)';}
+ if(e.pointerId===driftId){touchDrift=false;driftId=null;}
+});
+let driftId=null;
+$('btnDrift').addEventListener('pointerdown',e=>{touchDrift=true;driftId=e.pointerId;e.preventDefault();initAudio();});
+$('btnDrift').addEventListener('pointerleave',()=>{touchDrift=false;driftId=null;});
+$('btnReset').addEventListener('click',()=>{if(state.playing)resetCar();});
+$('btnExit').addEventListener('click',()=>{state.playing=false;state.timerOn=false;$('hud').style.display='none';renderLevels();showScreen('levels');persist();});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ===== ЭКРАНЫ =====
+function showScreen(id){
+ document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
+ if(id)$(id).style.display='flex';
+}
+function bal(){return 'Баланс: ₽ '+save.money;}
+function hexCss(c){return '#'+c.toString(16).padStart(6,'0');}
+function renderLevels(){
+ $('balLevels').textContent=bal();
+ let h='';
+ for(let i=0;i<LEVELS.length;i++){
+  const L=LEVELS[i];
+  const locked=i+1>save.unlocked;
+  const done=save.done[i];
+  const best=save.best[i]||0;
+  h+='<div class="card'+(locked?' lock':'')+(done?' done':'')+'" data-lvl="'+i+'">'
+   +'<h3>'+(locked?'🔒 ':'')+(i+1)+'. '+L.n+'</h3>'
+   +'<p>Цель: '+L.target+' очков за '+L.time+' с'+(best?'<br>Рекорд: '+best:'')+'</p>'
+   +'<div class="rew">Награда: ₽'+L.reward+'</div></div>';
+ }
+ $('lvlGrid').innerHTML=h;
+}
+function renderSkins(){
+ let h='';
+ for(const s of SKINS){
+  const owned=save.owned.includes(s.id);
+  const cur=save.skin===s.id;
+  h+='<div class="skincard"><div class="swatch" style="background:'+hexCss(s.color)+'">'+(s.stripe?'<i style="background:'+hexCss(s.stripe)+'"></i>':'')+'</div>'
+   +'<div class="info"><b>'+s.name+'</b><span>'+(cur?'Установлен':(owned?'Куплен':'₽'+s.price))+'</span></div>'
+   +'<button class="'+(cur?'eq':'')+'" data-skin="'+s.id+'" '+(cur?'disabled':'')+'>'+(cur?'✓':(owned?'ВЫБРАТЬ':'КУПИТЬ'))+'</button></div>';
+ }
+ $('shopSkins').innerHTML=h;
+}
+function renderMods(){
+ let h='';
+ for(const m of MODS){
+  const lvl=save.mods[m.id];
+  let pips='';
+  for(let k=0;k<5;k++)pips+='<div class="pip'+(k<lvl?' on':'')+'"></div>';
+  const maxed=lvl>=5;
+  const cost=maxed?0:m.costs[lvl];
+  h+='<div class="mod"><h3>'+m.name+' — ур. '+lvl+'/5</h3><p>'+m.desc+'</p><div class="pips">'+pips+'</div>'
+   +'<button data-mod="'+m.id+'" '+(maxed?'disabled':'')+'>'+(maxed?'МАКСИМУМ':'УЛУЧШИТЬ · ₽'+cost)+'</button></div>';
+ }
+ $('modList').innerHTML=h;
+}
+$('bLevels').addEventListener('click',()=>{renderLevels();showScreen('levels');});
+$('bShop').addEventListener('click',()=>{startQuiz('shop');});
+$('bLvlBack').addEventListener('click',()=>{$('balMain').textContent=bal();showScreen('menu');});
+$('bShopBack').addEventListener('click',()=>{$('balMain').textContent=bal();showScreen('menu');});
+function setShopTab(which){
+ $('tabSkins').classList.toggle('on',which==='skins');
+ $('tabMods').classList.toggle('on',which==='mods');
+ $('tabQuiz').classList.toggle('on',which==='quiz');
+ $('shopSkins').style.display=which==='skins'?'grid':'none';
+ $('shopMods').style.display=which==='mods'?'block':'none';
+ $('shopQuiz').style.display=which==='quiz'?'block':'none';
+ if(which==='quiz')updateQuizStats();
+}
+$('tabSkins').addEventListener('click',()=>setShopTab('skins'));
+$('tabMods').addEventListener('click',()=>setShopTab('mods'));
+$('tabQuiz').addEventListener('click',()=>setShopTab('quiz'));
+$('bQuizMoney').addEventListener('click',()=>{startQuiz('money');});
+$('lvlGrid').addEventListener('click',e=>{
+ const card=e.target.closest('.card');
+ if(!card||card.classList.contains('lock'))return;
+ startQuiz('level',parseInt(card.dataset.lvl,10));
+});
+$('shopSkins').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-skin]');
+ if(!b)return;
+ const s=SKINS.find(k=>k.id===b.dataset.skin);
+ if(save.owned.includes(s.id)){save.skin=s.id;}
+ else if(save.money>=s.price){save.money-=s.price;save.owned.push(s.id);save.skin=s.id;flash('Куплено: '+s.name);}
+ persist();renderSkins();$('balShop').textContent=bal();
+});
+$('modList').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-mod]');
+ if(!b)return;
+ const m=MODS.find(k=>k.id===b.dataset.mod);
+ const lvl=save.mods[m.id];
+ if(lvl>=5)return;
+ const cost=m.costs[lvl];
+ if(save.money>=cost){save.money-=cost;save.mods[m.id]=lvl+1;persist();flash(m.name+' ур. '+(lvl+1));}
+ else flash('Не хватает ₽'+(cost-save.money));
+ renderMods();$('balShop').textContent=bal();
+});
+function openIntro(i){
+ state.cur=i;state.playing=false;
+ buildLevel(i);
+ resetCar();
+ $('introName').textContent=(i+1)+'. '+LEVELS[i].n;
+ $('introDesc').textContent='Задание: набери '+LEVELS[i].target+' очков за '+LEVELS[i].time+' секунд. Награда: ₽'+LEVELS[i].reward+'. Убивай комбо, а не пешеходов — за сбитого минус 300 очков.';
+ showScreen('intro');
+}
+$('bGo').addEventListener('click',()=>{
+ showScreen(null);
+ $('hud').style.display='block';
+ $('lvlName').textContent=LEVELS[state.cur].n;
+ state.score=0;state.comboPts=0;state.comboTime=0;state.mult=1;
+ state.timeLeft=LEVELS[state.cur].time;state.timerOn=false;
+ resetCar();
+ state.playing=true;
+ initAudio();
+});
+$('bIntroBack').addEventListener('click',()=>{renderLevels();showScreen('levels');});
+$('bRetry').addEventListener('click',()=>{openIntro(state.cur);});
+$('bResMenu').addEventListener('click',()=>{renderLevels();showScreen('levels');});
+
+
+// ===== ВИКТОРИНА: 10 вопросов перед уровнем и магазином =====
+const QUIZ=[{"q":"Какие пластмассы относятся к термореактивным (реактопластам)?","o":["эпоксидная смола марки ЭД-20","полиэтилен низкого давления","фенолформальдегидная смола","полипропилен с модификатором","поликарбонат листовой"],"a":[0,2]},{"q":"Чем термопластичный пластик отличается от реактопласта?","o":["размягчается при нагреве многократно","отверждается необратимо за один раз","не поддается повторной формовке вообще","может быть переплавлен и переработан","обязательно содержит стекловолокно"],"a":[0,3]},{"q":"Какими способами устраняют трещину в бампере из полипропилена?","o":["сварка феном с прутком ПП","склейка одной эпоксидной смолой","армирование сеткой и прутком ПП","склейка цианоакрилатным клеем без сварки","посадка на саморезы без армирования"],"a":[0,2]},{"q":"Что означает маркировка PP-EPDM на пластиковой детали?","o":["полипропилен с каучуковой добавкой","полиэстер с эпоксидной смолой","смесь полипропилена с эластомером","полиамид с эластомерной добавкой","полипропилен, армированный стеклом"],"a":[0,2]},{"q":"Какие материалы применяют для армирования при ремонте пластика?","o":["стеклоткань с полиэфирной смолой","стеклосетка малярная мелкая","полиэтиленовая пленка строительная","картон, пропитанный олифой","алюминиевая фольга тонкая"],"a":[0,1]},{"q":"Какие свойства фторопласта (PTFE) верны?","o":["очень низкий коэффициент трения","высокая адгезия большинства клеев","стойкость к агрессивным средам","легкая пайка строительным феном","прозрачность как у оргстекла"],"a":[0,2]},{"q":"Какие пластики используют для наружной оптики автомобиля?","o":["поликарбонат высокой ударной вязкости","полипропилен с модификатором","полиметилметакрилат (оргстекло)","полиамид с наполнителем стеклом","полиэтилен низкого давления"],"a":[0,2]},{"q":"Что делает пластификатор в пластике?","o":["повышает эластичность материала","снижает температуру стеклования","повышает твердость и прочность","увеличивает теплостойкость всегда","снижает ударную вязкость заметно"],"a":[0,1]},{"q":"Как готовят кромки пластика перед сваркой?","o":["снимают фаску с обеих сторон","обезжиривают поверхность составом","оставляют заводскую фаску кромки","смачивают водой для охлаждения","смазывают моторным маслом кромку"],"a":[0,1]},{"q":"Какой пруток нужен для сварки бампера с маркировкой PP?","o":["пруток из полиэтилена чистого","пруток из полипропилена чистого","пруток из АБС-пластика жесткий","пруток ПП с каучуковой добавкой","эпоксидный брусок с отвердителем"],"a":[1,3]},{"q":"Какие способы соединения пластика выполняют без нагрева?","o":["склейка полиуретановым клеем","сварка инфракрасным излучением","склейка двухкомпонентным акриловым","пайка феном с прутком пластика","точечная сварка электрическим током"],"a":[0,2]},{"q":"Почему эпоксидная смола плохо держится на полипропилене?","o":["низкая поверхностная энергия ПП","отсутствие полярных групп в молекуле","ПП растворяется в эпоксидной смоле","ПП слишком пористый и рыхлый","смола разъедает поверхность ПП"],"a":[0,1]},{"q":"Какие маркировки означают термопластичные материалы?","o":["PP","ABS","PF","UP","MF"],"a":[0,1]},{"q":"Что такое усадка пластика при сварке?","o":["уменьшение объема при остывании","деформация зоны шва при кристаллизации","увеличение размеров детали после","испарение материала в виде дыма","окисление поверхности кислородом"],"a":[0,1]},{"q":"Для чего в пластик добавляют стекловолокно?","o":["повышает жесткость и прочность","снижает тепловое расширение","делает материал прозрачным снова","улучшает скользящие свойства детали","снижает ударную вязкость сильно"],"a":[0,1]},{"q":"Что означает обозначение «2К» у эмали?","o":["двухкомпонентная, с отвердителем","смешивается с отвердителем перед нанесением","двухслойная система: база плюс лак","наносится без разбавления растворителем","сохнет только в камере при 60 °C"],"a":[0,1]},{"q":"Какие операции выполняют перед нанесением базового цвета?","o":["обезжиривание антисиликоном поверхности","снятие статики липкой салфеткой","нанесение кислотного грунта сверху","полировка лака перед базой","нанесение лака до базового цвета"],"a":[0,1]},{"q":"Какое давление подают на вход HVLP-краскопульта?","o":["около 2 бар на входе пистолета","не выше 0.7 бар на сопле прибора","около 6 бар на входе пистолета","около 0.3 бар на входе пистолета","давление не влияет на перенос краски"],"a":[0,1]},{"q":"Какие грунты наносят на голый металл кузова?","o":["кислотный реактивный праймер","эпоксидный грунт-изолятор","акриловый наполнитель без изоляции","алкидный битумный слой толстый","шпатлевку прямо по ржавчине открытой"],"a":[0,1]},{"q":"Что означает прием «мокрое по мокрому»?","o":["слой наносится после короткой выдержки","экономится время на межслойную сушку","слой наносится после полной сушки","краска разбавляется водой вместо разбавителя","разные краски смешиваются в пропорции"],"a":[0,1]},{"q":"Какие требования к шпатлеванию считаются верными?","o":["слой за проход не более 1-2 мм","полная сушка перед шлифовкой слоя","толстый слой не дает усадки вообще","шлифовка до полного высыхания слоя","нанесение прямо по старому ЛКП без мата"],"a":[0,1]},{"q":"Какие признаки говорят о плохой адгезии краски?","o":["отслоение при наклейке скотча","пузыри и отслоения после мойки","шагрень по всей детали покрашенной","полосы при нанесении базы цветной","потеки вниз по вертикали детали"],"a":[0,1]},{"q":"Как готовят старую поверхность под окраску?","o":["матование шлифовкой P320-P500","снятие глянца с обезжириванием","мойка мыльной водой и сразу окраска","нанесение краски прямо по восковому слою","прогрев феном до плавления старого ЛКП"],"a":[0,1]},{"q":"Зачем в акриловый лак добавляют отвердитель?","o":["инициирует полимеризацию смолы","придает твердость и стойкость покрытия","ускоряет испарение растворителя лака","снижает вязкость лака при смешении","делает цвет заметно темнее базы"],"a":[0,1]},{"q":"Что такое развязка (anti-static) при окраске?","o":["снимает статику с базового слоя","удаляет пыль перед нанесением лака","обезжиривает металл до окраски","разводит краску перед нанесением","ускоряет сушку между слоями базы"],"a":[0,1]},{"q":"Какие риски есть при шлифовке старой краски?","o":["пыль может содержать свинец","обязательна респираторная защита органов","пыль полностью безвредна для здоровья","шлифовка не образует пыли в воздухе","влажная шлифовка снимает все риски полностью"],"a":[0,1]},{"q":"Что означает пропорция смешения 2:1?","o":["две части краски на одну отвердителя","соотношение компонентов указано по объему","одна часть краски на две отвердителя","две части воды на одну часть краски","соотношение не влияет на свойства покрытия"],"a":[0,1]},{"q":"При каких условиях сушат ЛКП в камере?","o":["около 60 °C для ускоренной сушки","не ниже 15 °C при естественной сушке","около 150 °C для полного отверждения","около 5 °C допустимо для любого ЛКП","температура не влияет на отверждение лака"],"a":[0,1]},{"q":"Что такое шагрень на лакокрасочном покрытии?","o":["дефект в виде апельсиновой корки","след неправильного давления и вязкости","следы полировальной пасты на лаке","отслоение лака от базы цветной","коррозия под слоем прозрачного лака"],"a":[0,1]},{"q":"Чем обезжиривают поверхность перед окраской?","o":["антисиликоном специальные составы","спиртосодержащим обезжиривателем","водой с моющим средством обычной","WD-40 перед нанесением грунта","ацетоном прямо по пластику детали"],"a":[0,1]},{"q":"Что означает маркировка масла 5W-30?","o":["зимний класс с прокачкой при -30 °C","вязкость при 100 °C в диапазоне 9.3-12.5","цифра 5 — вязкость при 100 градусах","цифра 30 — зимний класс вязкости","это класс качества масла по API"],"a":[0,1]},{"q":"Какие антифризы называют карбоксилатными?","o":["класс G12 по классификации VAG","жидкость на основе органических кислот","класс G11 с силикатными присадками","тосол традиционный с силикатами","смесь воды без присадок вообще"],"a":[0,1]},{"q":"Почему тормозную жидкость меняют каждые два года?","o":["она гигроскопична и набирает воду","точка кипения падает с ростом влаги","она полностью испаряется за один год","вязкость необратимо растет с пробегом","цвет является главным критерием замены"],"a":[0,1]},{"q":"Какие свойства тормозной жидкости DOT4 верны?","o":["сухая температура кипения выше 230 °C","совместима с DOT3 по гликолевой основе","не впитывает воду из воздуха вообще","замерзает при минус 20 °C заметно","кипит при 100 °C в системе исправной"],"a":[0,1]},{"q":"Что произойдет при смешении DOT5 с DOT3?","o":["снижается эффективность тормозной системы","возможно расслоение смеси компонентов","повышается точка кипения смеси жидкостей","ничего опасного для тормозов не будет","усиливается смазка рабочих цилиндров"],"a":[0,1]},{"q":"Как меняется уровень тормозной жидкости при износе колодок?","o":["уровень падает по мере износа колодок","долив сверх максимума приведет к переливу","уровень не зависит от износа колодок","доливать можно любую жидкость в бачок","открывать бачок на мойке безопасно всегда"],"a":[0,1]},{"q":"Как часто заменяют антифриз в системе охлаждения?","o":["раз в несколько лет по регламенту завода","вне регламента при изменении цвета на ржавый","ежемесячно с полной заменой жидкости","только при обнаружении утечки жидкости","замена не требуется в течение срока службы"],"a":[0,1]},{"q":"Какая смазка подходит для ШРУСов?","o":["литий-кальциевая с дисульфидом молибдена","специальная высокотемпературная для ШРУС","солидол классический дешевый","медная смазка для резьбовых соединений","жидкая ATF из коробки передач"],"a":[0,1]},{"q":"Что означает маркировка G12+ у антифриза?","o":["карбоксилатный антифриз улучшенный","совместим по классу с жидкостью G12","силикатный антифриз классический","силикатная жидкость нового поколения","антифриз на основе метанола технического"],"a":[0,1]},{"q":"Какие признаки старения тормозной жидкости верны?","o":["потемнение и помутнение жидкости","снижение точки кипения заметное","рост точки кипения со временем службы","появление стабильного сине-зеленого цвета","повышение вязкости только в жару"],"a":[0,1]},{"q":"Чем промывают систему охлаждения от накипи?","o":["раствором лимонной кислоты слабым","специальными промывками-нейтрализаторами","концентратом соляной кислоты напрямую","каустической щелочью в чистом виде","кипятком без всяких средств добавок"],"a":[0,1]},{"q":"Что означает допуск ACEA A3/B4 у масла?","o":["категория для бензиновых и дизельных двигателей","стандарт классификации европейской ACEA","стандарт API для американского рынка","класс вязкости по системе SAE","допуск для автоматической коробки передач"],"a":[0,1]},{"q":"Можно ли доливать антифриз другого цвета?","o":["допустимо временно при совпадении класса","в крайнем случае доливают дистиллированную воду","цвет всегда определяет состав жидкости","смешивать любые антифризы без рисков","в крайнем случае заливают воду из крана"],"a":[0,1]},{"q":"Как проверяют плотность антифриза?","o":["ареометром при температуре около 20 °C","плотность смеси около 1.06-1.09 г/см3","плотность всегда ниже единицы у смеси","замер выполняют только на морозе","пробой на загорание небольшого образца"],"a":[0,1]},{"q":"Почему ГУР требует специальной жидкости?","o":["уплотнения чувствительны к составу жидкости","вязкость рассчитана под насос системы","любая ATF подходит во все системы всегда","цвет жидкости определяет ее назначение","подойдет любая прозрачная жидкость вообще"],"a":[0,1]},{"q":"Из каких основных частей состоит узел сцепления?","o":["ведомый диск с фрикционными накладками","корзина с диафрагменной пружиной","дифференциал главной передачи","ШРУС со смазкой молибденовой","стартер с бендиксом зацепления"],"a":[0,1]},{"q":"Какие признаки износа диска сцепления верны?","o":["сцепление схватывает у верхней точки","запах горелого при высокой нагрузке","гул в поворотах на скорости малой","стук в подвеске при торможении резком","свист стартера при запуске холодном"],"a":[0,1]},{"q":"Зачем нужен свободный ход педали сцепления?","o":["компенсирует износ фрикционных накладок","обеспечивает полное включение сцепления","делает педаль всегда заметно мягче","нужен для охлаждения ведомого диска","влияет на работу тормозов и ABS"],"a":[0,1]},{"q":"Какой стороной ставят ведомый диск сцепления?","o":["по маркировке на ступице и диске","пружины демпфера обычно к коробке передач","пружинами демпфера всегда к маховику","любой стороной — это не важно вообще","гладкой стороной всегда к корзине"],"a":[0,1]},{"q":"Какие признаки «ведения» сцепления верны?","o":["передачи включаются с хрустом","сцепление не выключается полностью","педаль проваливается в пол полностью","вибрация при трогании с места","запах горелого в пробках частых"],"a":[0,1]},{"q":"Что происходит при буксовании сцепления?","o":["диск проскальзывает относительно маховика","нагрев диска и запах горелого","двигатель глохнет при трогании сразу","передачи включаются с хрустом всегда","обороты холостого хода резко растут"],"a":[0,1]},{"q":"Как прокачивают гидропривод сцепления?","o":["как тормозную систему, с помощником","с контролем уровня жидкости в бачке","прокачка гидроприводу не требуется вовсе","качают педалью без открытия штуцера","только заменой всей жидкости сразу"],"a":[0,1]},{"q":"Какие признаки неисправного двухмассового маховика верны?","o":["звон и шуршание при пуске и глушении","вибрации и рывки при трогании низких оборотов","течь антифриза через сальник вала","гул только на скорости свыше 120 км/ч","свист ремня ГРМ на холодном пуске"],"a":[0,1]},{"q":"От чего зависит ресурс диска сцепления?","o":["стиль вождения с пробуксовками частыми","пробег и условия эксплуатации авто","цвет кузова автомобиля владельца","марка масла в автоматической коробке","давление воздуха в шинах автомобиля"],"a":[0,1]},{"q":"Как проверяют выжимной подшипник сцепления?","o":["на слух при выжиме педали сцепления","на люфт вручную при снятой коробке","по цвету жидкости в бачке тормозов","мультиметром на обрыв цепи управления","визуально через арку переднего колеса"],"a":[0,1]},{"q":"Что измеряет динамометрический ключ?","o":["момент затяжки резьбовых соединений","значение в ньютон-метрах на головке","угол поворота вала в градусах","усилие в ньютонах на весах рычага","вибрации детали при работе узла"],"a":[0,1]},{"q":"Как выполняют затяжку болтов ГБЦ?","o":["от центра к краям по схеме завода","в несколько проходов с моментами по мануалу","от краев к центру сразу финальным моментом","крест-накрест одним проходом без схемы","только дотяжкой без соблюдения схемы"],"a":[0,1]},{"q":"На что влияет развал-схождение колес?","o":["равномерность износа шин покрышек","управляемость и курсовая устойчивость","мощность двигателя на высоких оборотах","расход масла в двигателе внутреннего","шум цепи ГРМ на холостом ходу"],"a":[0,1]},{"q":"Какие признаки дисбаланса колес верны?","o":["биение руля на определенной скорости","вибрация кузова в узком диапазоне скоростей","гул только в поворотах на малой скорости","увод машины в сторону на прямой","стук в подвеске на неровностях дороги"],"a":[0,1]},{"q":"Ступичный подшипник гудит — какие действия верны?","o":["замена подшипника ступицы новым узлом","проверка на вывешенном колесе на люфт и шум","доливка смазки в закрытую ступицу","перетяжка ступичной гайки для устранения гула","эксплуатация до полного отказа узла"],"a":[0,1]},{"q":"К чему приводит порванный пыльник ШРУСа?","o":["попадание грязи и вымывание смазки","износ и в перспективе заклинивание ШРУСа","падение давления масла в двигателе","перегрев коробки передач на скорости","отказ тормозов на скоростях высоких"],"a":[0,1]},{"q":"Какие утверждения про резьбовой фиксатор средней прочности верны?","o":["синий фиксатор имеет среднюю прочность","разбирается обычным ручным инструментом","красный фиксатор имеет среднюю прочность","желтый фиксатор предназначен для пластика","фиксатор заменяет требуемый момент затяжки"],"a":[0,1]},{"q":"Как запрессовывают сайлентблоки подвески?","o":["через оправки с прессом или тисками","со смазкой во избежание перекрута резины","ударами молотка без оправки направляющей","нагревом резины горелкой до плавления","посадкой на клей без запрессовки силой"],"a":[0,1]},{"q":"Какие правила безопасности верны при работе под машиной?","o":["страховочные стойки под прочные точки кузова","колодки под колеса и затянутый ручник","одна опора домкрата — надежная страховка","подставка из кирпича вместо стоек допустима","работа под машиной на подвешенном домкрате без стоек"],"a":[0,1]},{"q":"Как выкручивают сорванную шпильку из блока?","o":["экстрактором после высверливания канала","высверливание с нарезкой новой резьбы","откручивание зубилом ударами резкими","заливка суперклея в резьбу и ожидание","нарезка резьбы без высверливания остатка"],"a":[0,1]},{"q":"Какова функция синхронизатора в механической КПП?","o":["выравнивает скорости валов перед включением","облегчает включение передачи без скрежета","увеличивает передаточное число ступени","удерживает масло в картере коробки","автоматически включает задний ход машины"],"a":[0,1]},{"q":"Что такое главная пара в трансмиссии?","o":["шестерни редуктора с постоянным передаточным числом","увеличивает крутящий момент на колесах","две одинаковые коробки передач в салоне","ремень вариатора с конусами шкивов","муфта сцепления главной передачи передняя"],"a":[0,1]},{"q":"Какова функция дифференциала в трансмиссии?","o":["распределяет крутящий момент между колесами","позволяет колесам вращаться с разными скоростями","увеличивает мощность двигателя на выходе","блокирует колеса при экстренном торможении","снижает обороты двигателя на скорости"],"a":[0,1]},{"q":"Чем вариатор CVT отличается от других коробок?","o":["плавное изменение передаточного отношения","ремень или цепь между конусными шкивами","фиксированные ступени передач четкое","гидротрансформатор с пакетами фрикционов","два сухих сцепления попеременных в работе"],"a":[0,1]},{"q":"Что характерно для коробки DSG?","o":["два сцепления в конструкции узла","переключения почти без разрыва тяги","гидротрансформатор в конструкции всегда","ремень между конусами вместо шестерен","валы без синхронизаторов вообще"],"a":[0,1]},{"q":"Что верно про масло класса GL-4?","o":["применяется в МКПП легковых с синхронизаторами","присадки мягче к цветным металлам, чем у GL-5","GL-5 подходит во все коробки без ограничений","GL-1 — стандартный класс для легковых авто","класс масла для коробки не имеет значения"],"a":[0,1]},{"q":"Какие признаки изношенной крестовины карданного вала верны?","o":["стук при трогании и переключении передач","вибрация в определенном диапазоне скоростей","гул только на скорости свыше 100 км/ч","свист ремня навесного оборудования","запах антифриза в салоне машины"],"a":[0,1]},{"q":"Гул редуктора заднего моста при разгоне — что верно?","o":["возможен износ главной пары шестерен","может требоваться регулировка зазора конической пары","причина в свечах зажигания двигателя","причина в течи сальника распредвала","устраняется только заменой ШРУСов приводов"],"a":[0,1]},{"q":"Что такое планетарный ряд в автоматической коробке?","o":["набор шестерен, формирующих передачи ступени","переключение выполняют фрикционы и тормозные ленты","это аналог гидротрансформатора сцепления","это ремень вариатора с конусами шкивов","аналог синхронизаторов механической коробки"],"a":[0,1]},{"q":"Что такое блокировка (lock-up) гидротрансформатора?","o":["муфта жестко связывает турбинное и насосное колесо","исключает проскальзывание на прямой передаче","повышает обороты двигателя на скорости","отключает трансмиссию от двигателя вовсе","включает пониженную передачу автоматически"],"a":[0,1]},{"q":"Какая норма компрессии у бензинового двигателя?","o":["около 10-13 атмосфер на прогретом","разброс между цилиндрами не более 10%","норма 3-5 атмосфер для бензина","разброс в 3 атмосферы считается нормой","замер выполняется только на холодном двигателе"],"a":[0,1]},{"q":"К чему приводит сбитие меток ГРМ?","o":["возможна встреча клапанов с поршнями","нарушаются фазы газораспределения","компрессия заметно повышается сразу","расход топлива заметно снижается","ничего критичного не происходит обычно"],"a":[0,1]},{"q":"Какие признаки пробоя прокладки ГБЦ верны?","o":["пузыри газов в расширительном бачке","эмульсия под крышкой и на щупе","свист ремня ГРМ на холодном пуске","стук клапанов только на холодную","запах бензина в салоне автомобиля"],"a":[0,1]},{"q":"Сизый дым при перегазовке — какие причины верны?","o":["износ маслосъемных колпачков клапанов","залегание поршневых колец в канавках","пробой прокладки ГБЦ наружу","переобогащенная смесь и свечи зажигания","забитый катализатор выхлопной системы"],"a":[0,1]},{"q":"Какой зазор у свечей зажигания инжекторных двигателей?","o":["примерно 1.0-1.1 мм между электродами","регулируется подгибкой бокового электрода","примерно 0.1 мм между электродами","зазор не влияет на работу двигателя","регулируется заменой возвратной пружины"],"a":[0,1]},{"q":"Каковы функции лямбда-зонда?","o":["измеряет остаточный кислород в выхлопе","корректирует состав смеси по сигналу ЭБУ","управляет зажиганием напрямую и сразу","измеряет температуру антифриза в блоке","фильтрует выхлопные газы от сажи"],"a":[0,1]},{"q":"Какие признаки забитого катализатора верны?","o":["потеря тяги на высоких оборотах","ошибка по эффективности катализатора","заглохание только на холодном пуске","рост расхода масла в картер заметный","шум клапанов на холостом ходу"],"a":[0,1]},{"q":"При каких условиях открывается термостат?","o":["при температуре около 85-90 °C","открывается поток через радиатор полностью","сразу на холодном двигателе утром","всегда при 40 °C на прогреве","не влияет на циркуляцию жидкости"],"a":[0,1]},{"q":"Из-за чего стучат гидрокомпенсаторы?","o":["грязное или низкий уровень масла","износ или закоксовка плунжерной пары","износ диска сцепления ведущего","разряженный аккумулятор автомобиля","износ ШРУСа наружного привода"],"a":[0,1]},{"q":"Что включает капитальный ремонт поршневой группы?","o":["замена поршней ремонтного размера","расточка и хонингование цилиндров блока","замена тормозных дисков и колодок","чистка форсунок ультразвуком в ванне","замена патрубков системы охлаждения"],"a":[0,1]},{"q":"Что означает ремонтный размер поршней +0.5?","o":["диаметр поршня увеличен на полмиллиметра","цилиндры расточены под этот размер","масса поршня увеличена на 0.5 грамма","зазор в паре увеличен на полмиллиметра","кольца стали толще на полмиллиметра"],"a":[0,1]},{"q":"Какие признаки прогара клапана верны?","o":["падение компрессии в одном цилиндре","троение и хлопки в выпускной системе","повышение компрессии во всех цилиндрах","гул ступичного подшипника на скорости","отказ турбины и наддува полностью"],"a":[0,1]},{"q":"Какие признаки растянутой цепи ГРМ верны?","o":["стук и шуршание на холодном пуске","сдвиг меток и ошибки по фазам ГРМ","запах бензина в салоне автомобиля","постоянный перегрев антифриза всегда","отказ генератора и зарядки цепи"],"a":[0,1]},{"q":"Что такое степень сжатия двигателя?","o":["отношение полного объема к объему камеры","влияет на требуемое октановое число топлива","это то же самое, что компрессия в цилиндре","это обороты холостого хода двигателя","это масса поршня и шатуна в сборе"],"a":[0,1]},{"q":"К чему приводит масляное голодание двигателя?","o":["задиры вкладышей и шеек коленвала","износ распредвала и элементов ГРМ","повышение компрессии во всех цилиндрах","самоочистка сажи в поршневых канавках","рост мощности на высоких оборотах"],"a":[0,1]},{"q":"Как откручивают прикипевшую ступичную гайку?","o":["ворот с длинным рычагом, авто на земле","головка с большим воротом и упором","накидным ключом 10 мм на вывешенном колесе","нагрев ступицы горелкой до красноты всегда","ударной отверткой с молотком резкими"],"a":[0,1]},{"q":"Для чего применяют обратный молоток?","o":["снятие запрессованных втулок и пальцев","вытягивание осей, штифтов и пальцев","закручивание болтов с нужным моментом","протяжка болтов головки блока","полировка деталей до зеркального блеска"],"a":[0,1]},{"q":"Что верно про состав WD-40?","o":["это вытеснитель влаги с маслом в составе","это не замена смазке длительного действия","это полноценная консистентная смазка узлов","это смазка для цепей на долгий срок","это кислотный очиститель ржавчины сильный"],"a":[0,1]},{"q":"Как проверяют аккумулятор мультиметром?","o":["напряжение покоя 12.6 В и выше — заряд полный","замер под нагрузкой: пуск стартера и просадка","замер переменного тока на клеммах напрямую","проверка сопротивления обмоток корпуса","замер только при работающем двигателе"],"a":[0,1]},{"q":"Как обкатывают двигатель после капитального ремонта?","o":["плавные нагрузки первые 1-2 тысячи км","ранняя замена масла после обкатки","полная нагрузка сразу для притирки колец","промывка системы соляркой после сборки","прогрев на месте до рабочей температуры часами"],"a":[0,1]},{"q":"Как проверяют генератор без снятия с машины?","o":["замер напряжения на клеммах при 2000 об/мин","проверка зарядки под нагрузкой включением потребителей","снятие клеммы АКБ на работающем двигателе","замер на пробой изоляции ротора напрямую","проверка только по лампе зарядки приборной панели"],"a":[0,1]},{"q":"Как проверяют предохранитель в монтажном блоке?","o":["визуально целостность перемычки плавкой","прозвон мультиметром на непрерывность цепи","вставка жучка из монеты в гнездо","нагрев феном для проверки плавкости","замер сопротивления изоляции мегомметром"],"a":[0,1]},{"q":"Как полностью слить антифриз из системы?","o":["слив через пробки радиатора и блока","прокачка контура с открытой печкой на максимум","слив только из расширительного бачка сверху","переворачивание автомобиля для полного слива","отсоединение патрубков без сбора в тару"],"a":[0,1]},{"q":"Что делают при течи сальника коленвала?","o":["замена сальника со снятием шкива","проверка сапуна на избыточное давление в картере","мазание герметиком поверх старого сальника","затыкание течи шлангом на шкиве","заливка герметизирующей присадки в масло"],"a":[0,1]},{"q":"Как организуют рабочее место в гараже?","o":["вентиляция при работе с топливом и парами","инструмент разложен по процессу ремонта","курение рядом с топливом при работах","работа под машиной без страховочных стоек","хранение тряпок с топливом рядом с нагревателем"],"a":[0,1]},{"q":"Чем полиамид (PA) отличается от АБС-пластика?","o":["полиамид гигроскопичен, перед литьём или сваркой требует сушки","полиамид становится хрупче АБС при минусовых температурах","полиамид заметно устойчивее к маслам и топливу, чем АБС","полиамид плавится при 90°C, а АБС только при 250°C","полиамид всегда непрозрачен, а АБС в любом виде прозрачен"],"a":[0,2],"e":"PA тянет воду из воздуха (поэтому детали «плывут» и требуют сушки), при этом стоек к маслам и топливу. На морозе АБС как раз хрупче, температура плавления у PA около 220°C, а натуральный PA бывает полупрозрачным."},{"q":"Почему обычные клеи почти не держат полиэтилен (PE) и полипропилен (PP)?","o":["низкая поверхностная энергия, без активации пламенем или промоутером клей не цепляется","пластик пористый, клей впитывается внутрь и не образует шва","кристалличность материала мешает полимеризации клея на границе раздела","материал химически разлагается при контакте с любым растворителем","поверхность электростатически заряжена и отталкивает клеевой слой"],"a":[0,2],"e":"PE и PP — неполярные кристаллические полимеры, адгезия к ним крайне низкая. Помогают обработка пламенем, а также адгезионные промоутеры (праймеры). Пористости и электростатики здесь ни при чём."},{"q":"Какие способы ремонта бампера из тальк-наполненного полипропилена (PP-TC) считаются правильными?","o":["склейка жидкими гвоздями на акриловой основе","склейка двухкомпонентным полиуретановым клеем","склейка растворным клеем, предназначенным для АБС","сварка полипропиленовым прутком с зачисткой шва","заливка трещины термоклеем из пистолета"],"a":[1,3],"e":"PP-TC сваривается родным прутком и клеится полиуретановыми составами. Акриловые «гвозди» и АБС-растворный клей не дают адгезии к PP, термоклей держит только на мебели."},{"q":"Что даёт тыльное армирование стекломатом на эпоксидной смоле при ремонте трещины бампера?","o":["распределяет нагрузку по зоне шва и снимает концентрацию напряжений","позволяет обойтись без зачистки лицевой стороны","заменяет собой лицевую шпаклёвку","снижает температуру сварного шва","автоматически выравнивает геометрию детали"],"a":[0,2],"e":"торой верный — армирование удерживает трещину от «ползучести» и расхождения под вибрацией. Пояснение: стекломат со смолой создаёт силовой мост через трещину — шов работает не на срез линии разлома, а на растяжение большого пятна. Лицевую сторону он не заменяет, геометрию сам не выравнивает."},{"q":"Поликарбонат (PC), из которого делают фары, обладает следующими свойствами:","o":["мутнеет от ультрафиолета, если повреждён или снят защитный лак","растрескивается и белеет от растворителей и спиртосодержащих составов","не поддаётся полировке абразивами ни в каком виде","совершенно нечувствителен к ультрафиолету","растворяется только концентрированной кислотой, спирты ему безвредны"],"a":[0,1],"e":"без УФ-лака поликарбонат желтеет и мутнеет за сезон; спирты, ацетон и толуол оставляют на нём паутину микротрещин. Полировать его можно — это штатная процедура реставрации фар."},{"q":"Как восстановить тяжёлую шагрень (заводскую структуру) на пластике кузова?","o":["нанести структурный грунт с нужным зерном и покрыть матовой краской в цвет","покрасить глянцевым лаком, шагрень «проявится» сама","перетянуть деталь плёнкой подходящей фактуры","нанести обычный акриловый грунт и отшлифовать его наждачкой P60","прогреть поверхность пистолетом до появления рельефа"],"a":[0,2],"e":"структурный грунт и окраска матовой краской — штатный способ; плёнка соответствующей фактуры — быстрый и часто самый дешёвый вариант. Глянцевый лак и шлифовка грунта фактуру не создают."},{"q":"Как заделать сквозное отверстие в стеклопластиковом (SMC/GFK) элементе?","o":["заложить заплату из стеклоткани на эпоксидной смоле с перехлёстом краёв","залить отверстие полиуретановой пеной и закрасить","заклеить армированным скотчем с лицевой стороны","заварить отверстие стальным электродом на малых токах","заполнить отверстие силиконовым герметиком вровень с поверхностью"],"a":[0,2],"e":"торой верный — заплатка вырезается из того же стеклопластика и вклеивается эпоксидной смолой. Пояснение: ламинат ремонтируют только ламинатом — стеклоткань или вставка на эпоксидной смоле. Пена, скотч и герметик не несут нагрузки, а сталь со стеклопластиком не сваривается."},{"q":"Что важно при выпрямлении деформированного поликарбонатного пластика фары феном?","o":["не перегревать выше примерно 120°C, иначе лак пойдёт пузырями, а пластик помутнеет","греть только точечно в месте деформации","после нагрева резко охладить деталь водой для фиксации формы","греть равномерно с расстояния не менее 15 см, постепенно доводя до податливости","выпрямлять только через мокрую тряпку"],"a":[0,3],"e":"поликарбонат терпит умеренный нагрев, но локальный перегрев даёт пузыри в лаке и мутные пятна. Точечный нагрев и резкое охлаждение дают обратные деформации и напряжения."},{"q":"Чем можно восстановить порог или бампер из АБС-пластика?","o":["сваркой прутком из АБС с зачисткой шва","растворным клеем для АБС с заплаткой из того же материала","сваркой полипропиленовым прутком","склейкой эпоксидкой без зачистки поверхностей","пайкой оловянным припоем через флюс"],"a":[0,1],"e":"АБС растворяется дихлорметаном и его аналогами — отсюда растворные клеи и сварка однородным прутком. Полипропиленовый пруток с АБС не сплавляется, эпоксидка без подготовки держит слабо."},{"q":"Какие утверждения про полиуретановые обвесы (PU) верны?","o":["материал эластичный и после лёгкого удара часто возвращает форму","полиуретан сваривается так же, как полипропилен","крепят и клей элементы полиуретановыми клеями и герметиками, сварка не применяется","полиуретан твёрже стали и не боится ударов вовсе","перед покраской полиуретан не требует грунтования"],"a":[0,2],"e":"PU гибкий, гасит удар и держит форму — за это его и любят. Сваривать его нельзя, а красить без адгезионного грунта по пластику — верный способ получить отслоение."},{"q":"На свежеокрашенной детали появились кратеры. Первые правильные действия:","o":["искать источник силиконов или жиров — перчатки, полироли, некачественный обезжириватель","шлифовать участок до грунта, обезжирить антисиликоном и перекрасить","просто добавить ускоритель в краску и нанести ещё слой","промыть место разбавителем и перекрасить сверху без шлифовки","поднять давление на пистолете до 4 бар и полить деталь ещё раз"],"a":[0,1],"e":"кратер — это классика плохой адгезии из-за силикона или жира. Сверху его не перекрашивают: дефект вылезет снова, участок нужно снять до чистого слоя и перекрасить."},{"q":"Что важно при переходном нанесении краски на смежную панель?","o":["распылять переход «расширяющимся» факелом с постепенным утоньшением слоя к границе","наносить переход до высыхания предыдущего слоя, пока тот не схватился","нанести базу на границу толстым слоем, чтобы «закрыть» переход","сразу покрывать переход толстым слоем лака без выдержки","наносить переход с расстояния в два раза меньшим обычного"],"a":[0,2],"e":"торой верный — границу обезжиривают и подготавливают так же, как всю панель, а не только зону ремонта. Пояснение: переход делается мягким «наплывом» на смежную поверхность; ошибка — нанести его толстым слоем или без подготовки границы, тогда переход виден как пятно или полоса."},{"q":"Акриловый лак загустел через 40 минут после смешивания. Возможные причины:","o":["температура в мастерской выше рекомендованной, пот-лайф сократился","превышен процент отвердителя относительно данных TDS","лак хранили слишком долго и в нём завёлся осадок","в лак попал растворитель, который ускорил полимеризацию","лак «уселся» из-за испарения части растворителя при хранении"],"a":[0,1],"e":"пот-лайф лака живёт от температуры и точности дозировки. Перегрев или перекос в отвердителе резко сокращает его жизнь; осадок и испарение растворителя на вязкость после смешивания почти не влияют."},{"q":"Как избежать видимой границы между старым и новым лаком при частичной покраске?","o":["прошлифовать зону перехода на P2000–P3000 и отполировать после высыхания","перекрыть границу толстым слоем базы и лака","использовать переходный раствор (blender) на границе по мануалу производителя краски","полировать границу сразу после нанесения лака, не дожидаясь сушки","нанести лак только на новую деталь, не задевая старую"],"a":[0,2],"e":"переходный раствор размягчает старый лак и «растворяет» границу; плюс перешлифовка и полировка убирают остатки линии. Полировать сырой лак нельзя."},{"q":"Как правильно полировать глубокие царапины, дошедшие до базы?","o":["сначала прошлифовать рисоку на P1500–P2000, затем пастами от крупного абразива к мелкому","работать пастой с максимальным абразивом на высоких оборотах до глянца","полировать «сухую» поверхность без воды или пасты","не проверять глубину, сразу шлифовать до металла","нагреть участок феном и «залечить» царапину теплом"],"a":[0,2],"e":"торой верный — контролировать снятие слоя лака, чтобы не пройти до базы. Пояснение: полировка — это съём слоя, и её предел — примерно две трети толщины лака. Перегрев и чрезмерное снятие дают «подгорание» и просветы до базы или грунта."},{"q":"Почему в лаке появились поры после нанесения?","o":["высокая влажность в покрасочной камере","слишком быстрый разбавитель в жару, слой «схватывается» с пузырями","слишком медленный разбавитель в жару","низкое давление на пистолете","нанесение слоёв с большим межслойным интервалом"],"a":[0,1],"e":"влага и «сухая» смесь — два классических источника пор. Медленный разбавитель в жару не даёт пор, а скорее «потёки»; давление и интервалы влияют на другие дефекты."},{"q":"Как правильно наносить акриловый грунт-выравниватель (2K)?","o":["слоями с межслойной выдержкой согласно технической карте (TDS)","одним толстым слоем, чтобы закрыть все риски за один проход","с сушкой «на отлип» 10 секунд между слоями без контроля толщины","шлифовать P400–P800 до гладкости перед окраской","разводить до очень жидкой консистенции для лучшего проникновения"],"a":[0,3],"e":"грунт кладут слоями с выдержкой и контролируют толщину — обычно суммарно 60–150 мкм. Затем шлифовка P400–P800. Один толстый слой даст усадку и «шагрень», слишком жидкая смесь — подтёки."},{"q":"Как правильно наносить шпаклёвку на кузов?","o":["на зашлифованную до чистого металла или грунта и обезжиренную поверхность","на ржавчину, предварительно обработанную преобразователем","тонкими слоями 0,5–1 мм с межслойной выдержкой","одним слоем толщиной до 5 мм","на влажную поверхность для лучшего сцепления"],"a":[0,2],"e":"шпаклёвка живёт на чистом, матовом и обезжиренном основании; толстый слой или нанесение на ржавчину — прямой путь к отслоению и «садкам»."},{"q":"Откуда на детали «жирные пятна» в краске (силиконовая грязь)?","o":["недостаточное обезжиривание или слабый антисиликон","остатки полироли или консерванта после мойки","слишком жирная краска (избыток отвердителя)","низкая температура в мастерской","слишком сухая поверхность перед покраской"],"a":[0,1],"e":"силикон и жир — враг №1 маляра. Виноваты плохая подготовка, остатки полироли, отпечатки пальцев. Вязкость краски и температура здесь ни при чём."},{"q":"Какой температурный режим правильный при окраске база/лак?","o":["база «отдыхает» 10–20 минут перед нанесением лака","база покрывается лаком сразу, пока ещё «мокрая»","полная полимеризация лака при 60°C занимает 30–40 минут по TDS","сушка лака при комнатной температуре занимает до 8 часов всегда","лак наносится при температуре детали 0°C"],"a":[0,2],"e":"база должна «отдышаться», чтобы растворитель вышел, иначе лак под ней «вздуется». Полная сушка по TDS — при 60°C порядка 30–40 минут, иначе остаются микроотверстия."},{"q":"Что значит «смягчить» (blend) переход на смежную панель при покраске?","o":["постепенно уменьшать насыщенность краски к границе за счёт разбавителя или переходного агента","постепенно уменьшать толщину слоя к границе, «сглаживая» оттенок","наносить краску в обратном направлении — от границы к центру","перекрывать границу лаком в 3–4 слоя","прогревать границу феном, чтобы лак «вплавился» в старый"],"a":[0,1],"e":"blend — это визуальное «размывание» перехода за счёт утоньшения слоя и переходных составов. Направление распыла и прогрев феном на границе не работают."},{"q":"Как правильно подойти к царапине, дошедшей до металла?","o":["оценить глубину: до грунта, до металла, до ржавчины — от этого зависит схема ремонта","закрасить царапину с баллончика, не готовя поверхность","при металле — обработать, нанести антикор, грунт, базу и лак","полировать царапину, если она до металла","сразу нанести толстый слой лака, чтобы «закрыть» металл"],"a":[0,2],"e":"до металла царапина требует полного цикла: защита от ржавчины, грунт, база, лак. Баллончик без подготовки даст отслойку и ржавчину вокруг."},{"q":"Что важно при замене антифриза?","o":["заливать антифриз того же класса (G11, G12, G12+ и т.д.), не смешивать произвольно","доливать простую воду в систему на постоянной основе","при смене класса промыть систему дистиллированной водой","сливать старый антифриз в канализацию","заливать антифриз «с запасом» выше метки MAX"],"a":[0,2],"e":"разные классы антифризов имеют разные пакеты присадок, смешивать их без уверенности нельзя. При смене системы её промывают дистиллированной водой. Уровень — между MIN и MAX, не выше."},{"q":"Какие утверждения о тормозной жидкости DOT 4 верны?","o":["она гигроскопична и впитывает воду, поэтому требует замены раз в 2 года","она не боится воды и может служить весь срок жизни авто","точка кипения со временем падает, что вызывает «ватную» педаль при нагреве","она несовместима с любыми другими типами тормозных жидкостей","её вязкость не меняется с температурой"],"a":[0,2],"e":"гигроскопичность — главный враг тормозной системы: вода снижает точку кипения, и при нагреве дисков жидкость «закипает», педаль проваливается. DOT 4 совместим с DOT 3 в смешении долива, но не «вечно»."},{"q":"Что означает маркировка вязкости моторного масла (например, 5W-30)?","o":["5W — низкотемпературная вязкость, 30 — высокотемпературная, а не «густота» масла","5W — процент воды в масле","30 — срок службы масла в тысячах километров","вязкость влияет на холодный запуск и расход топлива","чем меньше число, тем лучше для любого двигателя"],"a":[0,3],"e":"первое число говорит о поведении масла на морозе, второе — при рабочей температуре. Неправильная вязкость — трудный запуск зимой, лишний расход топлива и износ."},{"q":"Что важно про жидкости гидроусилителя (ГУР)?","o":["разные типы (Dexron, CHF) несовместимы, смешение может разрушить сальники насоса","все жидкости ГУР взаимозаменяемы","жёсткий руль на холодном авто может указывать на загустевшую жидкость или износ насоса","жидкость ГУР можно заменить обычным моторным маслом","система ГУР не требует замены жидкости весь срок службы"],"a":[0,2],"e":"жидкости ГУР строго по мануалу; смешение типов ведёт к разбуханию сальников и потере герметичности. Замена жидкости нужна по регламенту, а не «навсегда»."},{"q":"Какую смазку использовать для подшипников ступицы?","o":["консистентную NLGI 2 с литиевым мылом и противозадирными присадками","жидкое моторное масло 5W-40","консистентную NLGI 2, а для ШРУСов — отдельную смазку с молибденом или полимочевинную","силиконовую смазку","консистентную графитовую смазку"],"a":[0,2],"e":"ступичные подшипники — NLGI 2 EP-смазки на литиевом или комплексном мыле. ШРУСы требуют свою смазку с молибденом или полимочевинную, а силикон и графит здесь не работают."},{"q":"Что важно при прокачке тормозов на авто с ABS/ESP?","o":["прокачивать контуры в порядке, рекомендованном мануалом (например, правый зад, левый перед)","прокачивать в любой последовательности, порядок не важен","на многих моделях нужна процедура через диагностический сканер или принудительный запуск насоса","тормозную жидкость прокачивать только «на тёплый» двигатель","использовать только жидкости DOT 3"],"a":[0,2],"e":"порядок контуров важен, особенно на системах с ABS/ESP: часто требуется диагностический сканер или активация насоса для полного удаления воздуха."},{"q":"Какую смазку применять для резинометаллических соединений (сайлентблоков)?","o":["силиконовую смазку","консистентную литиевую смазку типа ЛИТОЛ-24","состав, совместимый с резиной и не содержащий минеральных масел, разрушающих каучук","обычное моторное масло","тормозную жидкость DOT 4"],"a":[0,2],"e":"минеральные масла и ЛИТОЛ разбухают и разрушают резину. Для сайлентблоков и пыльников — силиконовые или специальные смазки, совместимые с каучуком."},{"q":"Почему после замены тормозных дисков и колодок тормоза могут быть «жёсткими»?","o":["колодки не притёрты, обкатка требует 100–200 км пробега","в магистрали остался воздух, требуется прокачка","колодки должны «пригореть» к диску за один тормозной цикл","тормозная жидкость «уселась» после прокачки","новые диски всегда работают на полную с первого километра"],"a":[0,1],"e":"новые колодки и диски требуют обкатки, а не «пригорания» за один раз. Если педаль ватная, а не жёсткая, — воздух в системе. Сухая и жёсткая педаль — другой дефект (часто кипение или утечка)."},{"q":"Как проверить уровень масла в механической КПП?","o":["через контрольную пробку — уровень по нижней кромке отверстия","через щуп, как в двигателе","с учётом горизонтального положения авто (не на подъёмнике с наклоном)","на заведённом двигателе при включённой передаче","на полностью прогретой коробке после 30 км пробега"],"a":[0,2],"e":"в большинстве МКПП нет щупа — уровень по контрольной пробке. Авто должно стоять горизонтально; прогрев нужен по мануалу, обычно не обязателен до 30 км."},{"q":"Можно ли смешивать антифризы G11 и G12?","o":["в экстренной ситуации для долива — допустимо, но потом лучше сменить на однородный состав","категорически запрещено в любых количествах, ни при каких обстоятельствах","при доливе и полноценной замене лучше сливать старый антифриз и промывать систему","смешение допустимо, если обе жидкости изготовлены одним производителем","антифризы любого типа смешиваются без последствий"],"a":[0,2],"e":"полное смешение G11 и G12 не рекомендуется, но для долива в дороге это допустимо — потом систему промывают и меняют на однородный состав. «Одна марка» не всегда гарантия совместимости."},{"q":"Сцепление «пробуксовывает» (обороты растут, машина не едет). Причины:","o":["износ фрикционных накладок диска","замасливание диска из-за утечки сальника коленвала или КПП","слишком высокий уровень жидкости в бачке сцепления","избыток смазки на шлицах вала КПП","неправильная регулировка свободного хода троса сцепления"],"a":[0,1],"e":"пробуксовка — это классический износ накладок или замасливание. Свободный ход влияет на «ведёт», а не на пробуксовку; смазка на шлицах — не причина пробуксовки, если не попала на накладки."},{"q":"Сцепление «ведёт» (не отпускается полностью, тяжело включить передачу). Причины:","o":["воздух в гидравлике или неправильная регулировка троса","коробление нажимного диска или лепестков корзины","слишком высокий уровень масла в КПП","избыток смазки на шлицах вала","слишком низкий уровень тормозной жидкости в бачке ГТЦ"],"a":[0,1],"e":"«ведёт» — чаще всего воздух или коробление диска/корзины. Уровень масла в КПП и тормозная жидкость в бачке ГТЦ здесь ни при чём."},{"q":"Педаль сцепления «мягкая» или не возвращается. Причины:","o":["воздух в системе или износ главного цилиндра сцепления","заклинивание вилки или износ выжимного подшипника","избыточное давление в системе охлаждения","забитый сапун КПП","износ шлицов вала КПП"],"a":[0,1],"e":"«мягкая» педаль — гидравлика (воздух, ГЦС) или механика вилки/выжимного. Сапун и шлицы влияют на другое."},{"q":"Что правильно делать при замене сцепления?","o":["центровать диск оправкой при установке","менять диск и корзину всегда в паре","обязательно заменить выжимной подшипник","смазать фрикционные накладки тонким слоем смазки","затянуть болты корзины от руки, потом протяжка после пробега"],"a":[0,2],"e":"; б — верно на практике, но строго не всегда обязательно (если детали в идеале, можно оставить, хотя почти всегда меняют вместе). Пояснение: центровка диском оправкой и замена выжимного — обязательные операции. Смазывать накладки нельзя — это приведёт к пробуксовке."},{"q":"Что важно при работе с двухмассовым маховиком (ДММ) при замене сцепления?","o":["проверить ДММ на люфты, шумы и следы перегрева","ДММ не требует проверки, менять только сцепление","затянуть болты крепления маховика моментом по мануалу, резьбу очистить","ДММ можно восстановить сваркой при трещинах","смазать зубчатый венец маховика графитовой смазкой"],"a":[0,2],"e":"ДММ — дорогой узел, его осматривают и меняют, если есть люфты или шумы. Момент затяжки и чистая резьба — обязательная практика. Сварка ДММ невозможна, смазка венца не нужна."},{"q":"Что важно про трос сцепления на старых авто?","o":["регулировка троса влияет на свободный ход педали","трос не требует замены весь срок службы","изношенный трос даёт вибрации и рывки при включении","смазывать трос сцепления нужно графитовой смазкой внутрь оболочки","регулировка троса влияет на работу тормозов"],"a":[0,2],"e":"трос — расходник: износ даёт люфт, рывки и вибрацию. Смазывают его редко и по мануалу, обычно достаточно замены. С тормозами он никак не связан."},{"q":"Как правильно смазать шлицы вала КПП при монтаже диска сцепления?","o":["тонким слоем высокотемпературной смазки, не более","обильно набить шлицы смазкой «про запас»","смазать только торец вала, не трогая шлицы","вообще не смазывать шлицы","использовать консистентную смазку с молибденом в больших количествах"],"a":[0,2],"e":"торой верный — не допустить попадания смазки на фрикционные накладки. Пояснение: смазка шлицов нужна (чтобы диск «ходил» по валу и не подклинивал), но избыток выдавится на накладки и вызовет пробуксовку — поэтому тонко и аккуратно."},{"q":"Хруст при включении первой или задней передачи. Причины:","o":["износ синхронизатора","сцепление не отключается полностью (износ или воздух в системе)","низкий уровень масла в двигателе","избыточное давление в системе охлаждения","забитый масляный фильтр"],"a":[0,1],"e":"хруст при включении передач — классика синхронизаторов или неполного выключения сцепления. Уровень масла в двигателе, давление охлаждения и масляный фильтр — из другой темы."},{"q":"Стучит стойка на неровностях. Причины:","o":["износ опорного подшипника или опоры стойки","износ шаровой опоры или рулевой тяги","слишком жёсткие пружины","неисправный датчик ABS","забитый сапун амортизатора"],"a":[0,1],"e":"стук на неровностях — опора, подшипник, шаровая или рулевая. Жёсткие пружины дают жёсткость, а не стук."},{"q":"Стук при повороте руля на месте. Причины:","o":["износ крестовин рулевой колонки или карданчика","износ или шум насоса ГУР","износ шаровых опор","неисправный датчик угла поворота руля","забитый радиатор охлаждения"],"a":[0,1],"e":"при повороте на месте чаще всего «шумит» насос ГУР или хрустят крестовины. Датчик угла и радиатор не дают стука."},{"q":"Гул на скорости, усиливается в повороте. Причины:","o":["износ подшипника ступицы","износ шин (шов, неравномерность рисунка, «плоское пятно» после стоянки)","неисправность датчика ABS","забитый сапун КПП","избыток масла в двигателе"],"a":[0,1],"e":"гул в повороте — классика ступичного подшипника (греется при нагрузке). Но и изношенные шины дают похожий звук — сначала их осматривают, это дешевле."},{"q":"Вибрация руля на 80–100 км/ч. Причины:","o":["разбалансировка колёс","люфт ШРУСов или стук в приводе","низкий уровень тормозной жидкости","неисправность термостата","забитый воздушный фильтр"],"a":[0,1],"e":"вибрация на скорости — балансировка или люфты привода. Тормозная жидкость, термостат и фильтр не влияют на руль."},{"q":"При торможении «бьёт» руль. Причины:","o":["биение или коробление тормозных дисков (перегрев, неравномерный износ)","неравномерный износ колодок","забитый радиатор охлаждения","низкий уровень масла в КПП","износ крестовин кардана"],"a":[0,1],"e":"биение дисков — классика перегрева и неравномерного износа. Кардан и охлаждение здесь ни при чём."},{"q":"Скрип тормозов при торможении. Причины:","o":["колодки изношены до индикатора износа (металлическая пластина цепляет диск)","песок или пыль между колодкой и диском","низкий уровень тормозной жидкости","износ рулевых тяг","забитый сапун"],"a":[0,1],"e":"скрип — либо индикатор износа, либо грязь. Это не критично, но повод для осмотра. Уровень жидкости влияет на «ватную» педаль, а не на звук."},{"q":"Руль «бьёт» при проезде неровностей. Причины:","o":["люфт в рулевой рейке (износ втулки, подшипника)","износ рулевых наконечников","забитый фильтр ГУР","слишком низкий уровень масла в двигателе","неисправность датчика скорости"],"a":[0,1],"e":"люфт рейки и износ наконечников дают «разболтанность» руля. Фильтр ГУР и датчик скорости — из других тем."},{"q":"Неравномерный износ шин. Причины:","o":["неправильный развал-схождение","неправильное давление в шинах (низкое или высокое)","слишком высокая вязкость моторного масла","забитый масляный фильтр","неисправный датчик ABS"],"a":[0,1],"e":"развал-схождение и давление — главные причины неравномерного износа. Масло и датчики тут не при чём."},{"q":"«Стук» в подвеске при повороте. Причины:","o":["износ наружного ШРУСа (классический треск при повороте с газом)","износ стойки стабилизатора","забитый сапун КПП","низкий уровень тормозной жидкости","износ опорного подшипника стойки? (возможно, но характер звука другой)"],"a":[0,1],"e":"треск при повороте с газом — ШРУС; стук на неровностях при повороте — часто стойка стабилизатора. Остальные варианты не дают такой картины."},{"q":"Потёк амортизатор. Правильные действия:","o":["амортизатор под замену — ремонт в гаражных условиях сложен и редко оправдан","заклеить корпус герметиком и продолжить эксплуатацию","проверить опору и отбойник — их износ усиливает удары и «пробои»","подлить масла в амортизатор через клапан","перевернуть амортизатор штоком вниз"],"a":[0,2],"e":"потёкший амортизатор меняют (парой по оси — правильно). А попутно проверяют опоры и отбойники, иначе новый быстро умрёт."},{"q":"Что правильно делать при замене ступичного подшипника?","o":["выпрессовывать и запрессовывать прессом, а не бить молотком напрямую","бить по ступице тяжёлым молотком через выколотку","заменить стопорную гайку на новую (обычно самостопорящуюся, одноразовую)","нагреть ступицу горелкой до красна для лёгкой разборки","запрессовать новый подшипник только с одной стороны"],"a":[0,2],"e":"пресс — правильный инструмент, молоток напрямую убьёт и подшипник, и ступицу. Стопорные гайки одноразовые — новая обязательна."},{"q":"После замены рычагов или рулевых тяг:","o":["обязательна проверка и регулировка развала-схождения на стенде","развал-схождение не меняется при замене рычагов","протяжка соединений моментом по мануалу","протяжка гаек «на глаз» до хруста","замена колёс в обязательном порядке"],"a":[0,2],"e":"любой ремонт подвески или рулевого заканчивается развал-схождением. Затяжка — динамометрическим ключом по мануалу, «на глаз» опасно."},{"q":"Что важно при замене ступицы или подшипника с датчиком ABS/ESP?","o":["следить за целостностью зубчатого или магнитного кольца датчика","датчик ABS не требует внимания при замене ступицы","после замены — тест-драйв и считывание ошибок сканером","датчик ABS устанавливают «как получится», полярности нет","кольцо датчика нужно смазать моторным маслом"],"a":[0,2],"e":"кольцо датчика — хрупкая часть, его легко повредить. После ремонта — проверка ошибок, чтобы не «заехать» в АБС и не «вспомнить» это в повороте."},{"q":"Что правильно делать при замене шаровой опоры?","o":["выпрессовывать аккуратно, прессом или съёмником, не перегревать","греть рычаг горелкой, чтобы шаровая «вышла» легче","после установки проверить люфт","смазать посадочное место консистентной смазкой","забить шаровую молотком, если не выходит"],"a":[0,2],"e":"пресс или съёмник — правильный путь. Нагрев деформирует резину и «ослабит» рычаг; после установки обязательно проверяют люфт."},{"q":"Что важно при замене рычага передней подвески?","o":["сайлентблоки запрессовывать прессом, поддерживая деталь","сайлентблоки забивать кувалдой","протяжку сайлентблоков и гаек делать на «подвешенной» оси (машина на колёсах)","после замены — проверка развала-схождения","после замены — обкатка 10 км на высоких оборотах"],"a":[0,2],"e":", г — но выбираем два: правильные в, г (а — верно, если рычаг снимается; если он в сборе — пресс для сайлентблоков не нужен). Пояснение: сайлентблоки затягивают под нагрузкой, иначе они «скручены» и быстро умрут; развал-схождение — обязательный финал ремонта подвески."},{"q":"МКПП шумит на нейтрали с включённым сцеплением (педаль отпущена), шум исчезает при выжатой педали. Причины:","o":["износ подшипника первичного вала","недостаток или загрязнение масла в КПП","износ выжимного подшипника","неисправность синхронизаторов","забитый сапун КПП"],"a":[0,1],"e":"шум на нейтрали с отпущенным сцеплением — подшипник первичного вала или масло. Выжимной шумит как раз при выжатой педали — противоположная картина."},{"q":"Шум при выжатом сцеплении (педаль нажата, коробка в нейтрали). Причины:","o":["износ выжимного подшипника","износ лепестков корзины","износ подшипника первичного вала","забитый сапун","низкий уровень масла в двигателе"],"a":[0,1],"e":"при выжатой педали работает выжимной и корзина — их и слушают. Подшипник первичного вала шумит при отпущенной педали."},{"q":"«Визг» дифференциала в поворотах. Причины:","o":["низкий уровень или неподходящее масло в редукторе","износ сателлитов или их осей","забитый сапун моста","избыток смазки в мосту","неисправность датчика ABS"],"a":[0,1],"e":"визг в поворотах — часто голод по маслу или износ сателлитов. Сапун и датчик ABS не виноваты."},{"q":"Вибрация карданного вала на скорости. Причины:","o":["люфт крестовин","дисбаланс или неправильная центровка фланцев после ремонта","избыток масла в двигателе","забитый радиатор охлаждения","износ рулевых тяг"],"a":[0,1],"e":"вибрация от кардана — крестовины и центровка. После ремонта или замены деталей вал балансируют, иначе вибрация вернётся."},{"q":"Что правильно делать при замене ШРУСа?","o":["заменить хомуты пыльника (они одноразовые)","использовать старые хомуты пыльника","набить новый ШРУС правильным объёмом смазки по TDS (обычно 80–120 г)","набить ШРУС смазкой «до отказа»","смазать ШРУС консистентной смазкой с графитом"],"a":[0,2],"e":"хомуты одноразовые, смазки — ровно столько, сколько предписано. Избыток выдавит через пыльник, недостаток убьёт ШРУС от голода."},{"q":"Течь сальника привода (ШРУСа). Причины:","o":["износ сальника или повреждение его рабочей кромки","забитый сапун КПП или моста (избыточное давление выдавливает сальник)","избыток смазки в ШРУСе","низкий уровень масла в двигателе","износ крестовин кардана"],"a":[0,1],"e":"сальник течёт либо сам по себе, либо из-за давления изнутри — забитый сапун часто «выдавливает» масло. Избыток смазки в ШРУСе влияет на пыльник, не на сальник."},{"q":"Задний мост: гул при разгоне, исчезает при сбросе газа. Причины:","o":["износ главной пары (подшипники, зазор)","недостаток масла в мосту","забитый масляный фильтр","избыток смазки в двигателе","неисправность датчика ABS"],"a":[0,1],"e":"гул под нагрузкой — классика главной пары или голода по маслу. При сбросе газа нагрузка уходит — и звук затихает."},{"q":"Что важно при работе с гидравлическим сцеплением (главный и рабочий цилиндр)?","o":["прокачивать систему через штуцер рабочего цилиндра по мануалу","заливать в систему минеральное масло","использовать правильную жидкость (DOT 3/4), а не моторное масло","прокачивать систему только на «горячую» машину","заливать жидкость в бачок до верха"],"a":[0,2],"e":"гидравлика сцепления работает на DOT 3/4; прокачка — через штуцер рабочего цилиндра. Минеральное масло разрушает манжеты, а заливка «до верха» приведёт к выдавливанию через крышку."},{"q":"Автоматическая КПП проскальзывает при разгоне. Причины:","o":["низкий уровень или деградировавшая ATF","износ пакета фрикционов","забитый воздушный фильтр двигателя","низкий уровень тормозной жидкости","неисправность термостата"],"a":[0,1],"e":"проскальзывание АКПП — почти всегда ATF или фрикционы. Остальное — из других систем."},{"q":"Что важно для вариатора (CVT)?","o":["замена масла по регламенту (обычно каждые 60 тыс. км)","замена масла «раз в 200 тыс. км», как в обычной АКПП","регулярная чистка радиатора охлаждения CVT — перегрев вариатора это главная беда","CVT не требует замены масла вовсе","CVT требует «жёсткой» обкатки после замены масла"],"a":[0,2],"e":"CVT чувствителен к маслу и перегреву — регламентные замены и чистый радиатор обязательны. Заявления о «вечном» масле — маркетинг."},{"q":"Что важно при диагностике робота (DSG и подобные)?","o":["проверить ошибки мехатроника — блок управления сцеплением","мехатроник не подлежит диагностике","выполнить адаптацию сцепления по мануалу после замены деталей","адаптация не нужна, блок сам «настроится»","заменить тормозную жидкость в системе"],"a":[0,2],"e":"робот живёт адаптациями — после замены сцепления или мехатроника обязательно делают адаптацию по мануалу. Ошибки мехатроника — первая остановка диагностики."},{"q":"Что правильно делать при замене масла в АКПП?","o":["менять фильтр АКПП одновременно (для большинства коробок)","фильтр АКПП не требует замены никогда","следить за точным уровнем — перелив и недолив ведут к перегреву и пробуксовкам","заливать ATF «с запасом»","сливать ATF на горячий двигатель"],"a":[0,2],"e":"ATF и фильтр меняют вместе (где это возможно), уровень — строго по мануалу, часто на прогретой коробке. Перелив опаснее недолива."},{"q":"Шум при включении задней передачи (R) на автомате. Причины:","o":["низкий уровень ATF","износ сцепления заднего хода","забитый воздушный фильтр","износ подшипников рулевой рейки","неисправность датчика ABS"],"a":[0,1],"e":"шум или толчок при R — почти всегда ATF или износ фрикциона заднего хода. Остальные варианты не связаны с трансмиссией."},{"q":"Что может привести к «подтыканию» клапанов (столкновению с поршнем) на двигателе?","o":["обрыв или проскальзывание ремня/цепи ГРМ","неправильная установка меток ГРМ при замене ремня или цепи","слишком низкий уровень тормозной жидкости","забитый сапун двигателя","избыток антифриза в системе охлаждения"],"a":[0,1],"e":"ГРМ «съехал» — и клапаны встречаются с поршнем. Это самая дорогая ошибка при замене ремня: метки важнее экономии времени."},{"q":"Стук клапанов (отклонение зазоров). Причины:","o":["увеличенные зазоры, требующие регулировки","износ распредвалов или гидрокомпенсаторов","слишком высокое давление в системе охлаждения","забитый воздушный фильтр","избыток антифриза"],"a":[0,1],"e":"стук клапанов — зазоры или износ распредвала/гидрокомпенсаторов. Остальное — из других систем."},{"q":"Стук в двигателе, похожий на стук поршней. Причины:","o":["износ ЦПГ (поршневая группа, кольца)","низкий уровень или низкое давление масла","забитый масляный фильтр","избыток антифриза в системе","неисправный датчик детонации"],"a":[0,1],"e":"стук «низом» — ЦПГ или масляное голодание. Фильтр влияет на давление, но обычно не даёт механический стук. Датчик детонации фиксирует стук, а не создаёт его."},{"q":"Потеря компрессии в одном цилиндре. Причины:","o":["прогар или деформация клапанов","залегание поршневых колец","забитый воздушный фильтр","избыток антифриза в системе","износ тормозных колодок"],"a":[0,1],"e":"потеря компрессии в одном цилиндре — клапаны или кольца. Остальные системы не влияют на компрессию."},{"q":"Перегрев двигателя. Причины:","o":["неисправный термостат (не открывается вовремя)","забитый радиатор или неисправный вентилятор охлаждения","слишком высокий уровень масла","неисправность датчика ABS","избыток тормозной жидкости в бачке"],"a":[0,1],"e":"перегрев — термостат, радиатор, вентилятор или насос охлаждающей жидкости. Масло и тормоза тут ни при чём."},{"q":"Как проверить ГБЦ на трещину?","o":["опрессовкой сжатым воздухом или водой под давлением","визуальным осмотром «на глаз» без подготовки","дефектоскопией (магнитопорошковой, ультразвуковой)","прогревом ГБЦ и наблюдением за маслом","проверкой уровня масла в КПП"],"a":[0,2],"e":"трещины в ГБЦ ищут опрессовкой и дефектоскопией — «на глаз» их часто не видно, особенно на алюминиевых головках."},{"q":"Что правильно делать при замене прокладки ГБЦ?","o":["затягивать болты динамометрическим ключом по схеме в несколько проходов","затягивать болты «на глаз» с усилием «от сердца»","проверять плоскость ГБЦ (шаблон, индикатор)","повторно использовать старые болты ГБЦ без проверки","заливать в систему антифриз другого класса после замены"],"a":[0,2],"e":"схема затяжки и плоскость — фундамент правильной замены прокладки. «На глаз» и повторные болты — прямой путь к повторной разборке."},{"q":"Течь масла из-под крышки клапанов. Причины:","o":["износ прокладки или сальников крышки","избыточное давление в картере из-за забитой вентиляции (PCV)","слишком высокое давление в системе охлаждения","избыток смазки в шлицах вала КПП","забитый масляный фильтр"],"a":[0,1],"e":"течь из-под крышки — прокладка или вентиляция картера. PCV забивается, картер «дышит» и выдавливает масло через самые слабые уплотнения."},{"q":"Турбина свистит, идёт масло. Причины:","o":["износ вала или подшипников турбины","засор маслопровода (питание или слив)","забитый воздушный фильтр двигателя","низкий уровень тормозной жидкости","избыток антифриза"],"a":[0,1],"e":"свист и масло в турбине — износ или голод/залив по маслу. Фильтр двигателя влияет на подачу воздуха, но не на свист турбины напрямую."},{"q":"Двигатель «троит» на холодную. Причины:","o":["неработающая или загрязнённая форсунка","изношенные свечи зажигания или неверный зазор","забитый масляный фильтр","низкий уровень тормозной жидкости","неисправность рулевой рейки"],"a":[0,1],"e":"«троение» на холодную — топливо (форсунка) или зажигание (свечи, катушки). Остальные варианты из других систем."},{"q":"Двигатель глохнет на холостом ходу. Причины:","o":["загрязнение дроссельной заслонки или регулятора холостого хода","подсос воздуха во впускном тракте","забитый масляный фильтр","неисправность рулевой рейки","избыток антифриза в системе"],"a":[0,1],"e":"«плавающий» холостой ход — заслонка, РХХ или подсос воздуха. Масляный фильтр и рейка тут не при чём."},{"q":"Какой цвет керамической части свечи зажигания считается нормой?","o":["коричневый или светло-серый налёт — нормальное сгорание","белёсый или пепельный налёт — бедная смесь или перегрев","чёрный масляный налёт — богатая смесь или износ ЦПГ","полностью белый «фарфор» — норма","налёт не имеет значения"],"a":[0,1],"e":"свеча — «окно» в цилиндр. Коричневый — норма; белёсый — бедная смесь или перегрев; чёрный масляный — богатая смесь или износ поршневой. «Фарфоровый» белый — уже перегрев или калильное зажигание."},{"q":"Что правильно делать при замене цепи ГРМ?","o":["проверить натяжитель и успокоитель цепи","проверить только натяжитель, успокоитель можно оставить старый","совместить метки по мануалу с применением фиксаторов","совместить метки «на глаз»","затянуть натяжитель «от руки», без контроля"],"a":[0,2],"e":"цепь меняют вместе с натяжителем и успокоителями — они изнашиваются одновременно. Метки — только по мануалу с фиксаторами, «на глаз» заканчивается ремонтом ГБЦ."},{"q":"Причины «плавающих» оборотов холостого хода:","o":["загрязнение дроссельной заслонки или регулятора холостого хода","подсос воздуха во впускном тракте","забитый масляный фильтр","избыточное давление в системе охлаждения","износ тормозных колодок"],"a":[0,1],"e":"«плавание» оборотов — заслонка, РХХ или подсос воздуха. Всё остальное — из других систем."},{"q":"Прогар прокладки ГБЦ. Симптомы:","o":["пузыри газа в расширительном бачке (газы из цилиндра в антифриз)","белый дым из выхлопа и запах антифриза","чёрный дым из выхлопа","синий дым из выхлопа","скрип тормозов"],"a":[0,1],"e":"прогар прокладки ГБЦ «перекидывает» газы в антифриз и охлаждающую жидкость в цилиндры. Отсюда пузыри в бачке и белый дым с запахом антифриза. Чёрный и синий дым — другие диагнозы."},{"q":"Масляное голодание двигателя. Причины:","o":["низкий уровень масла","забитый маслоприёмник или масляный фильтр","избыток антифриза в системе","неисправность рулевой рейки","низкий уровень тормозной жидкости"],"a":[0,1],"e":"голод — это уровень и масляная система. Антифриз и тормоза тут не причём; но если уровень «падает» — сначала ищут утечку."},{"q":"Сизый или синий дым из выхлопа. Причины:","o":["износ маслосъёмных колпачков","износ или залегание поршневых колец","пробой прокладки ГБЦ","забитый воздушный фильтр","неисправный термостат"],"a":[0,1],"e":"синий (сизый) дым — масло в цилиндрах: колпачки или кольца. Пробой ГБЦ даёт белый дым, а не синий."},{"q":"Что правильно делать при снятии колеса в мастерской?","o":["поднимать авто на домкрате только с установкой страховочных опор (кошек)","поднимать авто на домкрате и работать «под машиной» без страховки","после опускания протяжка колёсных болтов","поднимать авто на асфальте, не проверив поверхность","поднимать авто за любую точку порога"],"a":[0,2],"e":"домкрат — не страховка, а точка подъёма. Кошки обязательны. После первого пробега протяжка болтов обязательна — «усадка» соединений после ремонта."},{"q":"Как правильно затягивать колёсные болты?","o":["динамометрическим ключом с моментом по мануалу","ударной гайковёртой «до отказа»","крест-накрест, постепенно поднимая усилие","затянуть сначала один болт, потом остальные","затянуть болты «от руки» и дотянуть на кочке"],"a":[0,2],"e":"динамометрический ключ и затяжка крест-накрест — правильная практика. Ударный гайковёрт перетягивает и деформирует тормозные диски, ступицы и болты."},{"q":"Что важно при работе с гаражным отопителем (тепловой пушкой)?","o":["не использовать открытые нагреватели рядом с топливом, растворителями и краской","любые отопители безопасны в закрытом гараже","обеспечить вентиляцию, особенно при дизельных или газовых пушках","пушку можно оставлять без присмотра на ночь","ставить пушку вплотную к автомобилю"],"a":[0,2],"e":"открытый огонь рядом с парами топлива или краски — пожар; газовые и дизельные пушки без вентиляции дают углекислый газ и продукты сгорания. Электрические пушки безопаснее, но всё равно требуют вентиляции."},{"q":"Что важно при работе с АКБ во время ремонта?","o":["первой отключать минусовую клемму","первой отключать плюсовую клемму","не класть металлический инструмент поверх клемм — короткое замыкание","работать с АКБ без перчаток и очков","курить рядом с АКБ"],"a":[0,2],"e":"минусовую снимают первой — так исключается короткое замыкание на кузов. Инструмент на клеммах — прямой путь к искре. АКБ выделяет газы — искры и открытый огонь рядом опасны."},{"q":"Что важно при работе на подъёмнике?","o":["проверять фиксаторы и стопоры перед подъёмом","ставить лапы подъёмника в любые точки кузова","устанавливать лапы в точки, предписанные мануалом (рама, усилители)","работать под машиной без опускания на фиксатор","поднимать машину с открытым капотом"],"a":[0,2],"e":"неправильная точка установки лап — вмятины, срыв и падение машины. Фиксаторы — обязательный предохранитель, особенно при долгой работе под машиной."},{"q":"«Жёсткий» запуск дизельного двигателя. Причины:","o":["износ или неисправность свечей накаливания","низкая компрессия из-за износа ЦПГ","забитый воздушный фильтр","неисправность рулевой рейки","низкий уровень тормозной жидкости"],"a":[0,1],"e":"дизель «схватывает» от компрессии и накала. Свечи накаливания и компрессия — первые подозреваемые. Фильтр влияет на запуск, но обычно не даёт «жёсткости»."},{"q":"Что правильно делать при замене рулевых наконечников?","o":["отметить или замерить длину тяги до снятия, чтобы сохранить схождение «примерно»","менять наконечники «на глаз», не отмечая положение","затянуть гайки моментом по мануалу и зафиксировать (шплинт, контргайка)","затянуть гайки «на глаз»","после замены обязательно развал-схождение"],"a":[0,2],"e":"отметка положения тяги — способ «не потерять» схождение до визита на стенд. Фиксация (шплинт или контргайка) — обязательна, «на глаз» — прямая дорога к аварии."},{"q":"Что важно при работе с топливной системой?","o":["сбросить давление в рампе перед отсоединением трубок","отсоединять топливные трубки «на горячую» и под давлением","исключить курение и открытый огонь рядом с работами","сливать бензин в канализацию","работать без перчаток"],"a":[0,2],"e":"топливо под давлением — до 4 бар в рампе инжекторного двигателя. Сброс давления через штуцер или мануал и исключение источников огня — обязательны."},{"q":"Осмотр тормозных шлангов. Что считается признаком износа?","o":["трещины и вздутия на резине — замена","следы утечки возле соединений — замена или протяжка","потемнение резины от старости — норма","любой след пыли — повод менять шланг","следы масла на шланге — норма"],"a":[0,1],"e":"трещины, вздутия и утечки — признаки износа шланга. Потемнение резины с возрастом — норма, если нет трещин и вздутий."},{"q":"Что правильно делать при замене прокладки выпускного коллектора?","o":["устанавливать прокладку по центровочным штифтам","забивать прокладку молотком, чтобы «села» плотнее","протяжку гаек делать по схеме от центра к краям после прогрева","протяжку гаек делать «на глаз»","не проверять утечки после замены"],"a":[0,2],"e":"коллектор «ведёт» и гайки «садятся» при прогреве — поэтому протяжка по схеме и после прогрева. Молоток и «на глаз» — дорога к повторному ремонту."},{"q":"Как правильно удалять ржавчину с кузова?","o":["механическая зачистка до чистого металла, затем преобразователь ржавчины","зачистить «на глаз», оставив тёмные пятна ржавчины","обработать антикоррозийным грунтом после зачистки","закрасить ржавчину «сверху» без зачистки","закрыть ржавчину наклейкой"],"a":[0,2],"e":"ржавчину снимают до здорового металла, затем преобразователь и антикоррозийный грунт. Закраска сверху — временная маскировка, ржавчина «вылезет» через месяц."},{"q":"Как правильно мыть двигатель перед ремонтом?","o":["отключить АКБ, укрыть генератор, ЭБУ и разъёмы плёнкой","мыть двигатель при работающем моторе","не направлять струю напрямую в воздуховоды и датчики","мыть только «на горячую», для лучшего эффекта","использовать любую химию, включая агрессивные растворители"],"a":[0,2],"e":"двигатель моют на холодную с защитой электрики. Агрессивная химия и прямая струя в датчики, разъёмы и воздуховоды — путь к «электрическим сюрпризам» после мойки."},{"q":"Что важно при диагностике сканером?","o":["считывать коды ошибок (DTC) до их сброса","сбрасывать ошибки «на глаз» без анализа","фиксировать Freeze Frame — снимок условий возникновения ошибки","доверять только одному сканеру, остальные «врут»","при диагностике отключать АКБ перед подключением сканера"],"a":[0,2],"e":"ошибки и Freeze Frame — «снимок» момента неисправности: обороты, температура, нагрузка. Сброс до анализа уничтожает улики. Отключать АКБ не нужно."},{"q":"Как правильно хранить шины?","o":["в тёмном, прохладном месте, вдали от солнца и источников озона","в любом месте, включая солнечную сторону гаража","шины без дисков хранят штабелем или в подвешенном виде с периодическим поворотом","шины на дисках складируют стопкой с нагрузкой","хранить шины рядом с бензином и растворителями"],"a":[0,2],"e":"солнце и озон «старят» резину. Шины без дисков — штабелем (или подвесить), с дисками — вертикально или стопкой. Рядом с топливом — ускоренное старение резины."},{"q":"Как поступить с изношенной резьбой на ступице или шаровом?","o":["пройтись плашкой или метчиком, чтобы «привести» резьбу в порядок","восстановить резьбу наплавкой на «горячую»","заменить болт или шпильку — резьбовое соединение в ответственных узлах восстанавливают крайне редко","закрутить болт «на глаз» и забыть","прогреть деталь и «разогнать» резьбу молотком"],"a":[0,2],"e":"плашка или метчик — способ очистить и «проявить» резьбу. Но в ответственных узлах (ступица, шаровые, рулевые) лучше заменить болт или шпильку, а не рисковать."},{"q":"Почему стартер щёлкает, но коленвал не крутит?","o":["Недостаточный контакт в цепи стартера","Разряжен или неисправен аккумулятор","Недостаточно топлива для запуска мотора","Обрыв цепи катушки реле стартера","Заклинивание одного из колен клапанов"],"a":[0,1],"e":"Втягивающее срабатывает (щелчок), но мощности не хватает — либо просевший АКБ, либо плохой контакт (клеммы, масса). Вариант В к электрике отношения не имеет, Г — тогда щелчка бы не было, Д — нелепица."},{"q":"Что говорит о неисправности генератора при работающем моторе?","o":["Напряжение бортсети ниже 13 вольт","Пониженное напряжение в бортсети","Плавающий ток катушки зажигания","Шум насоса гидроусилителя руля","Колебания давления масла в картере"],"a":[0,1],"e":"Генератор должен держать 13,8–14,5 В. Напряжение ниже 13 В — подзарядки нет. Остальные пункты не связаны с генератором."},{"q":"Почему предохранитель фары перегорает сразу после замены?","o":["Короткое замыкание в цепи фары","Пробит диод или изоляция проводки","Использован предохранитель меньшего номинала","Избыток напряжения от генератора","Нарушена герметичность корпуса фары"],"a":[0,1],"e":"Сразу перегоревший предохранитель — короткое замыкание в цепи: перетёртая изоляция, пробитый элемент (реле, диод, лампа). Малый номинал — тоже верная причина несоответствия цепи. В, Г, Д не вызывают мгновенное перегорание."},{"q":"Какие признаки указывают на неисправный генератор?","o":["Свечение лампы аккумулятора при работе","Повышенный шум подшипников шкива","Ошибки датчика кислорода на панели","Снижение яркости лампы салона","Повышенный расход антифриза в бачке"],"a":[0,1],"e":"Горящая лампа АКБ на заведённом моторе — классический признак отсутствия зарядки. Воющий подшипник шкива — второй. В и Д не связаны с генератором."},{"q":"Как проверить реле-регулятор напряжения?","o":["Замерить напряжение на клеммах АКБ при работе","Проверить просадку напряжения под нагрузкой","Прозвонить обмотки стартера мультиметром","Замерить давление масла на горячем моторе","Измерить сопротивление свечей зажигания"],"a":[0,1],"e":"Регулятор проверяется по выходному напряжению генератора на клеммах АКБ (на холостых и при нагрузке фарами/печкой) — номинал обычно 13,8–14,5 В. Остальное — проверка других узлов."},{"q":"Что вызывает быстрый разряд аккумулятора?","o":["Ток утечки из-за неисправной сигнализации","Окисленные клеммы и плохая масса","Слишком высокий уровень масла в моторе","Заниженный зазор в свечах зажигания","Излишнее давление крышки радиатора"],"a":[0,1],"e":"Ток утечки (обычно виноваты сигнализация, магнитола, реле) и плохой контакт (окисленные клеммы, грязная масса) — две главные причины саморазряда на стоянке. Остальное — не про электрику."},{"q":"Чем отличается реле от предохранителя в бортсети?","o":["Реле пропускает большой ток, управляя малым сигналом","Предохранитель защищает цепь от перегрузки током","Предохранитель коммутирует силовые цепи по сигналу","Предохранитель нужен только для цепей фар","Оба элемента не имеют различий по функции"],"a":[0,1],"e":"Реле — переключатель: малым током с кнопки замыкает большой ток нагрузки. Предохранитель — защитный элемент, перегорающий при превышении тока. Функции у них принципиально разные."},{"q":"Почему стартер не срабатывает при повороте ключа, хотя АКБ заряжена?","o":["Неисправно втягивающее реле стартера","Обрыв цепи контактной группы замка","Засорен топливный фильтр двигателя","Изношен ремень привода навесных агрегатов","Нарушена регулировка троса сцепления"],"a":[0,1],"e":"Не крутит стартер при живом АКБ — ищем разрыв цепи пуска: замок зажигания, проводка, втягивающее. Топливный фильтр, ремень и трос сцепления — из другой оперы."},{"q":"Что происходит при пробое диодного моста генератора?","o":["Появляется разряд АКБ на заглушенном авто","Появляется пульсация света ламп и приборов","Повышается давление масла в системе","Растёт температура антифриза на трассе","Увеличивается люфт шкива генератора"],"a":[0,1],"e":"Пробитые диоды дают утечку тока через генератор на стоянке (АКБ садится) и нестабильное напряжение — мерцание света. Остальное не связано."},{"q":"Какое напряжение считается нормой при работе генератора?","o":["Около 13,8–14,5 вольта на клеммах","Около 12,2–12,8 вольта на клеммах","Стабильные 12,0 вольта при любых нагрузках","Около 15,8 вольта на холостых оборотах","Около 11,5 вольта при включённой печке"],"a":[0,1],"e":"Рабочий диапазон генератора — 13,8–14,5 В (часть авто до 14,7). 12,2–12,8 В — это напряжение заряженного АКБ без запуска, частая ловушка. 15,8 В — перезаряд, 11,5 В — разряд."},{"q":"Признак окисленной клеммы аккумулятора — это...","o":["Нагрев клеммы и пусковой ток проседает","Белый или зеленоватый налёт на выводе","Ошибки ABS и ESP на панели приборов","Повышенный уровень электролита в банках","Снижение компрессии в цилиндрах"],"a":[0,1],"e":"Налёт (сульфатация контакта) и нагрев/просадка тока при пуске — прямые следствия плохого контакта. Остальное — симптомы других систем."},{"q":"Что означает код ошибки «обрыв цепи датчика» по OBD?","o":["Сигнал датчика не поступает на блок управления","Возможен обрыв провода или разъёма датчика","Датчик показывает завышенное напряжение сигнала","Значение датчика выходит за рабочий диапазон","Блок полностью отказал и требует замены"],"a":[0,1],"e":"«Circuit open» — сигнал не доходит до ЭБУ: разрыв провода, окисленный разъём или умерший сам датчик. «Завышенное напряжение» — это high voltage, «вне диапазона» — out of range — другие коды."},{"q":"Почему лампы ближнего света горят вполнакала?","o":["Плохой контакт массы кузова или фары","Окислены колодки разъёма лампы","Слишком мощные лампы для этой цепи","Повышенное напряжение генератора","Изношенные подшипники вентилятора печки"],"a":[0,1],"e":"Тусклый свет — почти всегда падение напряжения на плохом контакте: масса, разъём, реле. Слишком мощные лампы дают перегрев проводки и сгорание предохранителя, а не тусклость."},{"q":"Какая ошибка характерна при выходе из строя лямбда-зонда?","o":["Ошибки коррекции топливоподачи по смеси","Код медленного отклика сигнала кислорода","Ошибки положения распредвала на панели","Код неисправности катушки зажигания","Ошибки температуры антифриза на приборке"],"a":[0,1],"e":"Лямбда-зонд отвечает за коррекцию смеси: её выход из строя даёт коды коррекции топливоподачи и медленного отклика сигнала датчика кислорода. Остальные — симптомы датчиков ГРМ, катушек и ДТОЖ."},{"q":"Что показывает вольтметр при полностью заряженной АКБ?","o":["Примерно 12,6–12,8 вольта без нагрузки","Примерно 12,0–12,2 вольта без нагрузки","Примерно 14,2 вольта при выключенном моторе","Примерно 11,8 вольта при включённой фаре","Примерно 13,0 вольта сразу после снятия клемм"],"a":[0,1],"e":"Напряжение заряженной АКБ в покое — 12,6–12,8 В. Вариант Г — тоже верный в рамках проверки под нагрузкой: просадка до 12,1–12,5 В при включённой фаре для исправной АКБ допустима (меньше — батарея слабая). Остальное — путаница с напряжением генератора."},{"q":"Почему загорается лампа зарядки на заведённом моторе?","o":["Генератор не выдаёт зарядку из-за износа щёток","Проскальзывает ремень привода генератора","Повреждён ремень ГРМ и метки сбиты","Заклинил термостат в открытом положении","Изношен подшипник первичного вала КПП"],"a":[0,1],"e":"Лампа зарядки горит, когда генератор не даёт напряжения: щётки, диодный мост, реле-регулятор или проскальзывание ремня. Ремень ГРМ и термостат тут ни при чём."},{"q":"Какие датчики отвечают за работу системы зажигания?","o":["Датчик положения коленчатого вала","Датчик детонации блока цилиндров","Датчик уровня масла в поддоне картера","Датчик скорости вращения колёс ABS","Датчик давления в шинах и камерах"],"a":[0,1],"e":"ДПКВ задаёт момент искрообразования, датчик детонации корректирует угол опережения. Датчик скорости — для ABS и спидометра, уровня масла и давления в шинах — для других систем."},{"q":"Что указывает на пробой изоляции высоковольтных проводов?","o":["Прострелы искры на массу в темноте","Троение мотора в сырую и дождливую погоду","Повышенный расход охлаждающей жидкости","Ошибки датчика температуры антифриза","Шум выхлопной трубы при прогреве"],"a":[0,1],"e":"Пробитые ВВ-провода видно в темноте (голубые искры на массу) и мотор троит во влажную погоду. Остальное — симптомы систем охлаждения и выхлопа."},{"q":"Почему плавают обороты холостого хода на инжекторе?","o":["Загрязнён регулятор холостого хода и канал","Подсос воздуха во впускном коллекторе","Изношены вкладыши коленчатого вала","Засорен катализатор выпускной системы","Прогорела прокладка выпускного коллектора"],"a":[0,1],"e":"Плавающие холостые — классика РХХ и подсоса воздуха (мимо ДМРВ). Износ вкладышей — стук, забитый катализатор и прогар коллектора — другое поведение."},{"q":"Что проверяют мультиметром при диагностике проводки?","o":["Напряжение в контрольных точках цепи","Сопротивление и целостность проводника","Компрессию цилиндров на холодном моторе","Давление масла в магистрали холостого хода","Температуру катушки зажигания в кожухе"],"a":[0,1],"e":"Мультиметр — прибор для напряжения, сопротивления (прозвонки) и тока. Компрессия меряется компрессометром, давление масла — манометром."},{"q":"Почему перегорает лампа габаритов при включении фары?","o":["Короткое замыкание в цепи габаритов","Окисление контактов колодки и цоколя","Излишний зазор в свече зажигания мотора","Завышенный угол зажигания на моторе","Заниженный уровень тормозной жидкости"],"a":[0,1],"e":"Перегорание сразу при включении — замыкание или плохой контакт (окислы дают всплески напряжения при коммутации). Остальное — про мотор и тормоза."},{"q":"Какие симптомы даёт неисправный ДПКВ?","o":["Мотор не запускается или глохнет на ходу","Пропадает искра и импульс впрыска топлива","Повышается уровень масла в поддоне","Растёт давление наддува на турбомоторе","Снижается яркость подсветки приборов"],"a":[0,1],"e":"Без ДПКВ ЭБУ не знает положение коленвала — нет искры и впрыска, мотор не запускается. Остальное — не про этот датчик."},{"q":"Признак неисправного датчика массового расхода воздуха?","o":["Плавающие обороты и провалы при разгоне","Повышенный расход топлива и вялый разгон","Свист ремня при холодном запуске мотора","Стук клапанов на горячем двигателе","Удар при переключении передач на ходу"],"a":[0,1],"e":"ДМРВ, дающий неверный расход воздуха, сбивает топливоподачу: плавающие обороты, провалы, перерасход. Остальное — симптомы ремня, клапанов и трансмиссии."},{"q":"Что происходит при выходе из строя датчика положения дросселя?","o":["Рывки и нестабильные обороты при разгоне","Ошибки по цепи датчика положения дросселя","Заклинивание коленвала при запуске мотора","Повышение уровня антифриза в расширительном бачке","Снижение давления топлива в рампе на ходу"],"a":[0,1],"e":"ДПДЗ отвечает за положение заслонки: его сбой — рывки, скачки оборотов и соответствующие коды ошибок. Остальное — из других систем."},{"q":"Зачем нужен датчик детонации в ЭБУ инжектора?","o":["Для коррекции угла опережения зажигания","Для обнаружения взрывного сгорания топлива","Для контроля давления масла в магистрали","Для управления датчиком температуры воздуха","Для подсчёта оборотов холостого хода"],"a":[0,1],"e":"Датчик детонации «слышит» взрывное сгорание и ЭБУ сдвигает зажигание позже. В — датчик давления масла, Д — считает ДПКВ."},{"q":"Что даёт выход из строя датчика кислорода (лямбда-зонда)?","o":["Переобогащение или переобеднение смеси","Ошибки коррекции топливоподачи по ЭБУ","Повышенный износ поршневых колец","Понижение давления масла на холостых","Перегрев тормозных дисков при торможении"],"a":[0,1],"e":"Без данных лямбды ЭБУ не корректирует смесь — она уплывает в плюс или минус, растёт расход. Износ колец и давление масла — механика."},{"q":"Почему ЭБУ переходит в аварийный режим?","o":["Отказ ключевого датчика системы управления","Обрыв проводки или короткое замыкание цепи","Пониженный уровень омывателя стёкол","Износ колодок ручного тормоза машины","Снижение яркости подсветки комбинации приборов"],"a":[0,1],"e":"Аварийный (резервный) режим включается при отказе критичных датчиков/цепей, чтобы доехать до сервиса. Остальное — не причины."},{"q":"Что указывает на износ щёток генератора?","o":["Периодическое пропадание зарядки на ходу","Пониженное напряжение бортсети на холостых","Повышенный шум помпы системы охлаждения","Ошибки датчика кислорода в выхлопе","Снижение давления в шинах задней оси"],"a":[0,1],"e":"Изношенные щётки дают прерывистый контакт — зарядка то есть, то нет. Второй верный — падение напряжения ниже нормы. Остальное — другие узлы."},{"q":"Зачем в электрике применяют реле стартера?","o":["Для снижения нагрузки на контакты замка зажигания","Для подачи большого тока на втягивающее реле","Для повышения давления топлива в рампе","Для регулировки угла опережения зажигания","Для защиты цепи от короткого замыкания"],"a":[0,1],"e":"Реле — промежуточный коммутатор: малый ток от замка управляет большим током стартера. Защиту от КЗ делает предохранитель."},{"q":"Признак пробоя конденсатора в цепи зажигания?","o":["Перебои в искре на высоких оборотах","Троение мотора и пропуски зажигания","Повышение уровня антифриза в бачке","Снижение компрессии в цилиндре","Шум цепи ГРМ при запуске мотора"],"a":[0,1],"e":"Пробой конденсатора (актуально для старых контактных систем и помехоподавления) даёт перебои искры и пропуски зажигания. Остальное — механика и охлаждение."},{"q":"Что означает ошибка «пропуски зажигания» в цилиндре?","o":["Пропуски воспламенения смеси в цилиндре","Возможные свечи, катушка, форсунка или компрессия","Проблемы только в топливном насосе высокого давления","Обрыв ремня ГРМ и встреча клапанов","Неисправность только электронной педали газа"],"a":[0,1],"e":"Misfire — смесь не воспламеняется: свеча, катушка, форсунка, компрессия, подсос. Виновник не один, поэтому В и Д — ловушки «единственной причины»."},{"q":"Чем отличается шпаклёвка со стекловолокном от обычной финишной?","o":["Она прочнее и заполняет глубокие дефекты","Она хуже шлифуется и требует больше усилия","Она быстрее сохнет при низкой температуре","Она предназначена только для финишного слоя","Она не требует отвердителя при замешивании"],"a":[0,1],"e":"Шпаклёвка со стекловолокном — силовая, для глубоких дыр и больших повреждений, но шлифуется тяжелее. Финишная — мелкозернистая, для верхнего выравнивающего слоя. Оба утверждения верны."},{"q":"Почему перед нанесением шпаклёвки обезжиривают поверхность?","o":["Жир ухудшает адгезию шпаклёвки к металлу","Остатки масла вызывают проседание и отслоение","Обезжиривание ускоряет полимеризацию отвердителя","Обезжиривание снижает пористость металла листа","Обезжиривание повышает теплопроводность панели"],"a":[0,1],"e":"Силиконы и масла — главные враги адгезии: отслоение и кратеры при окраске. В — типичный миф, полимеризация от жира не ускоряется."},{"q":"Что такое «кратер» при окраске?","o":["Округлое пятно с понижением в слое краски","Дефект от силикона или жира на поверхности","Пузырь от избытка влаги в сжатом воздухе","Полоса от неравномерного напыления факела","Вмятина от твёрдой частицы в слое грунта"],"a":[0,1],"e":"Кратер — воронкообразный дефект, краска «отталкивается» от силикона, жира, полировки. Пузыри от влаги — «кипение», полосы — полосатость факела."},{"q":"Почему при окраске возникает «апельсиновая корка»?","o":["Слишком густая краска и низкое давление на пистолете","Слишком быстрый растворитель и холодный воздух","Избыток отвердителя в двухкомпонентной шпаклёвке","Чрезмерная толщина каждого наносимого слоя","Использование воды вместо дистиллированной в бачке"],"a":[0,1],"e":"Корка — краска не растекается: вязкость высока, давление мало, растворитель слишком быстрый (улетает раньше, чем краска разливается). Толстые слои дают подтёки, не корку."},{"q":"Как правильно зачистить старую краску перед нанесением новой?","o":["Заматовать поверхность абразивом Р240–Р320","Удалить глянец для адгезии нового слоя","Зашкурить до голого металла на всей панели","Отполировать базу воском перед нанесением","Прогреть панель феном до 80 градусов перед покраской"],"a":[0,1],"e":"Перед перекрасом — матование (Р240–Р320) для создания адгезионного рельефа без снятия всего слоя. Шлифовать до металла всю панель — лишняя работа и риск коррозии."},{"q":"Что такое грунт-наполнитель при кузовном ремонте?","o":["Грунт, выравнивающий мелкие риски шпаклёвки","Грунт, наносимый толстым слоем для заполнения","Грунт для защиты голого металла от коррозии","Грунт для нанесения на пластик бамперов","Грунт для адгезии слоёв между собой"],"a":[0,1],"e":"Наполнитель (filler) — выравнивающий толстослойный грунт под шлифовку. Праймер по металлу — антикоррозийный, адгезионный — для пластика и межслойной адгезии."},{"q":"Почему после покраски появляются пузыри под слоем ЛКП?","o":["Влага или воздух под слоем краски","Плохая подготовка: остатки ржавчины и жира","Избыточная температура сушки в камере","Слишком тонкий слой первого нанесённого грунта","Избыточное количество лака на финише"],"a":[0,1],"e":"Пузыри — влага (сырая деталь, вода в магистрали) или загрязнение (ржавчина, жир) под слоем. Перегрев и толстый лак дают другие дефекты."},{"q":"Как правильно убрать глубокую царапину до металла?","o":["Зашкурить, обработать антикором и закрасить","Зашкурить, загрунтовать, закрасить и залакировать","Закрасить кистью из баллончика без подготовки","Залить царапину быстрым лаком прямо на ржавчину","Нагреть панель феном и втерти восковую пасту"],"a":[0,1],"e":"Царапина до металла: зачистка → обезжиривание → грунт → база → лак. Без грунта краска на металле быстро отслоится, а ржавчина полезёт под слой."},{"q":"Что такое «переход» при частичной окраске?","o":["Плавный переход нового слоя в старый ЛКП","Размытие границы напыления на соседней детали","Жёсткая граница между старым и новым цветом","Разделение цветов на стыке панелей кузова","Резкая линия отслоения старого слоя краски"],"a":[0,1],"e":"Переход — техника растушёвки нового слоя в старый для невидимой границы. В и Г — обратная ситуация, «жёсткая линия» — брак."},{"q":"Почему при полировке может прогореть лак до базы?","o":["Излишнее давление и обороты круга на одном месте","Перегрев поверхности от трения круга","Слишком мелкий абразив полировальной пасты","Избыток воды при мокрой полировке панели","Недостаточная температура в окрасочной камере"],"a":[0,1],"e":"Прогар — локальный перегрев: давление, обороты, время на одном месте. Мелкий абразив и вода как раз снижают риск."},{"q":"Чем отличается паяльник для пластика от сварочного аппарата?","o":["Паяльник плавит присадочный пруток в шов","Паяльник работает при более низкой температуре","Сварка применяется только для стальных панелей","Пайка требует обязательной защитной маски сварщика","Паяльник соединяет панели через плавящийся электрод"],"a":[0,1],"e":"При пайке пластика пруток плавится в подготовленный шов — температура ниже, чем при сварке металла. В — неверное утверждение."},{"q":"Что такое антикоррозийная обработка скрытых полостей?","o":["Обработка полостей аэрозольным препаратом через дренажи","Защита полостей от коррозии проникающим составом","Сварка скрытых полостей инертным газом аргона","Шпаклевание внутренних поверхностей порогов","Покраска скрытых полостей толстым слоем эмали"],"a":[0,1],"e":"Скрытые полости (пороги, лонжероны) обрабатывают впрыском восковых/масляных препаратов через технологические отверстия. Шпаклёвка в полостях — грубая ошибка: она скрывает коррозию."},{"q":"Почему нельзя шпаклевать корродированный металл без обработки?","o":["Ржавчина продолжит развитие под слоем шпаклёвки","Шпаклёвка отстанет вместе с очагом коррозии","Шпаклёвка повышает твёрдость металла панели","Шпаклёвка снижает толщину кузовного листа","Шпаклёвка ускоряет полимеризацию лака на панели"],"a":[0,1],"e":"Ржавчина под шпаклёвкой прогрессирует и «выталкивает» её наружу — вспухания. Нужно зачистить до здорового металла, преобразовать/загрунтовать."},{"q":"Как правильно рихтовать неглубокую вмятину без залома?","o":["Выпрямить панель выдавливанием изнутри круговыми движениями","Выровнять панель выправляющим молотком и гладилкой","Нагреть панель феном и вытянуть её присоской","Зашпаклевать вмятину толстым слоем силовой шпаклёвки","Срезать панель и приварить заплатку из листа"],"a":[0,1],"e":"Малая вмятина без залома — выдавливание изнутри или выправка молотком/гладилкой. Толстый слой шпаклёвки растрескается при вибрации."},{"q":"Что означает термин «жирная» деталь в малярном цехе?","o":["Поверхность с остатками жира перед окраской","Поверхность, не обезжиренная перед работой","Деталь с избыточным слоем нанесённой эмали","Деталь с браком просушки между слоями","Деталь, требующая полировки после окраски"],"a":[0,1],"e":"«Жирная» — с остатками силиконов/масел: кратеры и отслоение гарантированы. Остальное — жаргонные ловушки."},{"q":"Почему кондиционер плохо охлаждает салон?","o":["Недостаток фреона в системе кондиционирования","Загрязнён фильтр салона и забит радиатор","Низкий уровень антифриза в системе охлаждения","Изношены щётки генератора на моторе","Засорен топливный фильтр и рампа инжектора"],"a":[0,1],"e":"Слабый холод — утечка фреона или забитый салонный фильтр/радиатор. Антифриз, генератор и топливный фильтр — не про холод."},{"q":"Что означает белый пар из дефлекторов кондиционера?","o":["Конденсат холодного воздуха на влажном салоне","Обычный пар из-за высокой влажности и холода","Утечка фреона в салон через испаритель","Пробой прокладки ГБЦ и газы в салоне","Пары масла из турбины через радиатор"],"a":[0,1],"e":"«Туман» из дефлекторов при высокой влажности — норма (конденсация). Если пар с резким запахом — возможна утечка хладагента. Г — белый дым из выхлопа, не из печки."},{"q":"Как часто меняют фильтр салона?","o":["Обычно каждые 15–20 тысяч километров пробега","Обычно каждый год или каждые 15 000 км","Только после 60 тысяч километров пробега","Каждый сезон перед включением кондиционера","Раз в пять лет независимо от пробега"],"a":[0,1],"e":"Регламент — 15–20 тыс. км или раз в год (в пыльном городе чаще). Остальные — неверные интервалы."},{"q":"Что такое испаритель кондиционера?","o":["Узел, где фреон испаряется, охлаждая воздух","Радиатор в салоне, охлаждающий проходящий поток","Насос, сжимающий хладагент до высокого давления","Теплообменник, нагревающий антифриз от выхлопа","Клапан, дозирующий хладагент в контур системы"],"a":[0,1],"e":"Испаритель — радиатор в салоне, где холодный фреон охлаждает продуваемый воздух. Компрессор сжимает, дроссель дозирует, антифриз — про печку."},{"q":"Почему не работает печка при прогретом моторе?","o":["Забит радиатор печки или поломка крана отопителя","Воздушная пробка в системе охлаждения","Недостаток фреона в контуре кондиционера","Изношен ремень генератора на холодном моторе","Пробита прокладка выпускного коллектора"],"a":[0,1],"e":"Тёплого воздуха нет при горячем моторе — не проходит антифриз через радиатор печки (воздушная пробка, забитый радиатор, кран, помпа). Фреон — про кондиционер."},{"q":"Что делает компрессор кондиционера?","o":["Сжимает хладагент и гоняет его по контуру","Переносит хладагент между контурами системы","Испаряет антифриз в радиаторе салона","Осушает воздух через ресивер-осушитель","Охлаждает радиатор двигателя вентилятором"],"a":[0,1],"e":"Компрессор — «сердце» контура: сжимает фреон и обеспечивает его циркуляцию. Осушает — ресивер-осушитель, охлаждает радиатор — вентилятор."},{"q":"Признак утечки фреона в контуре кондиционера?","o":["Маслянистые следы на трубках и соединениях","Снижение производительности охлаждения со временем","Повышенный уровень антифриза в расширительном бачке","Появление ошибок ABS и ESP на панели","Усиление шума выхлопа на холодном пуске"],"a":[0,1],"e":"Фреон уходит вместе с компрессорным маслом — жирные пятна на стыках, плюс постепенная потеря холода. Остальное — другие системы."},{"q":"Почему шумит компрессор кондиционера при включении?","o":["Неисправность подшипника муфты компрессора","Нехватка масла или износ самого компрессора","Проблемы с приводным ремнём генератора","Отказ датчика температуры антифриза","Износ опоры силового агрегата кузова"],"a":[0,1],"e":"Шум при включении — подшипник муфты или сам компрессор (сухой ход, износ поршней). Ремень генератора шумит и без кондиционера."},{"q":"Зачем нужен ресивер-осушитель кондиционера?","o":["Для удаления влаги и мелких частиц из фреона","Для осушения хладагента перед испарителем","Для сжатия хладагента перед радиатором","Для подогрева воздуха в холодное время года","Для снижения давления в контуре при выключении"],"a":[0,1],"e":"Осушитель (фильтр-осушитель) убирает воду и грязь из хладагента. Сжимает — компрессор, регулирует давление — ТРВ/дроссель."},{"q":"Что показывает компрессометр при измерении компрессии?","o":["Максимальное давление в цилиндре при прокрутке","Давление сжатия в конце такта сжатия","Давление масла в магистрали на холостых оборотах","Разрежение во впускном коллекторе на холостом ходу","Температуру сжатого воздуха в камере сгорания"],"a":[0,1],"e":"Компрессометр фиксирует пиковое давление сжатия при прокрутке стартером. Разрежение меряет вакуумметр, масло — манометр."},{"q":"Какой инструмент используется для проверки состояния ГБЦ?","o":["Шабер и проверочная линейка для плоскости","Динамометрический ключ для болтов крепления","Микрометр для измерения толщины тормозных дисков","Нутромер для замера диаметра поршневых колец","Штангенциркуль для замера зазора свечей"],"a":[0,1],"e":"Плоскостность ГБЦ проверяют линейкой и щупами/шабером. Нутромер — для цилиндров, микрометр — для шеек и дисков."},{"q":"Что показывает эндоскоп при диагностике цилиндров?","o":["Состояние стенок цилиндров и днища поршня","Задир, нагар и следы перегрева на поршне","Величину зазора в клапанном механизме","Состояние коренных вкладышей коленвала","Состояние цепи ГРМ под крышкой привода"],"a":[0,1],"e":"Эндоскоп заглядывает в цилиндр через свечное отверстие: задиры, нагар, следы перегрева. Вкладыши и цепь — при разборке."},{"q":"Зачем нужен динамометрический ключ при сборке?","o":["Для затяжки болтов с точным моментом усилия","Для предотвращения перетяжки и обрыва резьбы","Для закручивания болтов с максимальным усилием","Для замера компрессии в цилиндре при сборке","Для измерения угла проворота коленчатого вала"],"a":[0,1],"e":"Динамометрический ключ задаёт момент затяжки по спецификации. «Максимальное усилие» — путь к обрыву болта и сорванной резьбе."},{"q":"Что такое драгтест на диагностике двигателя?","o":["Проверка равномерности работы цилиндров","Тест отключения форсунок по цилиндрам","Проверка давления масла на разных оборотах","Тест давления топлива на холостом ходу","Проверка герметичности выпускного коллектора"],"a":[0,1],"e":"Drag test — поочерёдное отключение цилиндров (форсунок) для выявления «слабого» цилиндра по реакции оборотов."},{"q":"Как определить пропуск зажигания в конкретном цилиндре?","o":["По коду ошибки ЭБУ с номером цилиндра","По отключению форсунки и реакции мотора","По замеру компрессии без свечного ключа","По цвету нагара на всех свечах зажигания","По шуму выхлопа на холостых оборотах"],"a":[0,1],"e":"Точный цилиндр покажет код ошибки (P0301 и т. п.) и тест отключением форсунки. Цвет нагара по всем свечам — общая картина, не конкретный цилиндр."},{"q":"Что означает «кикдаун» в диагностике АКПП?","o":["Принудительное переключение на пониженную передачу","Резкое нажатие педали газа до упора","Пробуксовка фрикционов при перегреве коробки","Задержка включения передачи при старте","Шум планетарного ряда при переключении"],"a":[0,1],"e":"Кикдаун — режим резкого полного газа: коробка сбрасывает передачу вниз для разгона. Остальное — симптомы неисправностей."},{"q":"Зачем нужен стенд развал-схождения?","o":["Для настройки углов установки колёс по спецификации","Для контроля схождения, развала и продольного наклона","Для замера дисбаланса колёс на вибростенде","Для проверки геометрии кузова после ДТП","Для тестирования амортизаторов на стенде"],"a":[0,1],"e":"Развал-схождение настраивает углы колёс. Балансировка — балансировочный станок, кузов — стапель, амортизаторы — вибростенд."},{"q":"Признак дисбаланса колёс на ходу?","o":["Вибрация руля или кузова на определённой скорости","Биение руля или кузова на скорости 80–120 км/ч","Стук в подвеске при проезде неровностей","Увод руля в сторону при прямом руле","Гул ступичного подшипника при повороте"],"a":[0,1],"e":"Дисбаланс — вибрация/биение в узком скоростном диапазоне. Увод — развал/сходимость, гул — подшипник, стук — подвеска."},{"q":"Что такое код ошибки P0300 по системе OBD-II?","o":["Случайные множественные пропуски зажигания","Пропуски зажигания в нескольких цилиндрах","Обрыв цепи датчика положения коленвала","Проблема с датчиком кислорода до катализатора","Ошибка системы рециркуляции отработавших газов"],"a":[0,1],"e":"P0300 — множественные пропуски; P0301–P0308 — конкретный цилиндр. Остальное — другие коды."},{"q":"Почему фары потеют изнутри?","o":["Разгерметизация корпуса фары или трещина","Конденсат от перепада температур и влажности","Проблемы с испарителем кондиционера в салоне","Повреждение патрубка охлаждения под бампером","Избыточное давление в системе охлаждения"],"a":[0,1],"e":"Небольшой конденсат — норма (вентиляция фары), но постоянная влага — трещина, разгерметизация шва или заглушки. Остальное — не про оптику."},{"q":"Что делать при мутнении поликарбонатного стекла фары?","o":["Отполировать абразивными пастами и покрыть лаком","Отшлифовать наждачкой и нанести защитный лак","Заменить фару целиком на новую деталь","Протереть фару растворителем до прозрачности","Нагреть фару феном и отполировать восковой пастой"],"a":[0,1],"e":"Мутный поликарбонат — шлифовка + полировка + защитный УФ-лак (без лака помутнеет снова за сезон). Растворитель разрушит поликарбонат."},{"q":"Почему могут не работать противотуманные фары?","o":["Перегорел предохранитель или реле цепи ПТФ","Окислились контакты колодки или кнопки включения","Изношен ремень генератора на холодном моторе","Проблемы с датчиком температуры антифриза","Избыточное напряжение в бортовой сети"],"a":[0,1],"e":"Не работают ПТФ — смотрят предохранитель, реле, кнопку, разъёмы. Остальное — из других систем."},{"q":"Что означает мигание дальнего света на ходу?","o":["Плохой контакт в цепи или реле фар","Просадка напряжения из-за неисправности","Нормальная работа регулятора напряжения","Избыточная зарядка генератора на оборотах","Неисправность кнопки омывателя фар"],"a":[0,1],"e":"Мигание — плохой контакт (реле, колодка, масса) или скачки напряжения. Избыточная зарядка дала бы перегорание ламп, а не мигание."},{"q":"Как правильно регулировать свет фар?","o":["На экране или стене с разметкой по спецификации","Регулировочными винтами по границе светотени","На глаз, по реакции водителей встречных авто","Только на оптическом стенде сервисного центра","По яркости освещения собственной обочины"],"a":[0,1],"e":"Регулировка — по экрану с разметкой (расстояние, высота центров фар), винтами по границе светотени. «На глаз» — слепим встречных."},{"q":"Признак выхода из строя корректора фар?","o":["Фары не меняют угол наклона при регулировке","Свет остаётся в одном положении при загрузке","Повышенный расход топлива на трассе","Ошибки ABS на комбинации приборов","Посторонний стук в передней подвеске"],"a":[0,1],"e":"Мёртвый корректор не двигает отражатель (электрический) или цилиндр (гидрокорректор). Остальное — не связано."},{"q":"Почему в гараже нельзя курить при ремонте топливной системы?","o":["Пары бензина взрывоопасны в закрытом помещении","Открытый огонь может поджечь пары топлива","Дым портит изоляцию проводки автомобиля","Курение снижает точность измерений манометра","Дым засоряет топливный фильтр автомобиля"],"a":[0,1],"e":"Бензиновые пары тяжелее воздуха и взрывоопасны в закрытом объёме — огонь и искры недопустимы. Остальное — несерьёзные причины."},{"q":"Что обязательно сделать перед работой под машиной?","o":["Установить авто на надёжные опоры-упоры под пороги","Затянуть ручник и включить передачу или упоры","Снять аккумулятор и слить антифриз из системы","Поднять машину только на гидравлическом домкрате","Отключить катушки зажигания и свечи цилиндров"],"a":[0,1],"e":"Под машиной — только на страховочных опорах (стойках), с ручником и упорами под колёса. Голый домкрат — смертельно опасен."},{"q":"Почему нельзя направлять струю пневмоинструмента на себя?","o":["Сжатый воздух может повредить глаза и кожу","Струя воздуха опасна для зрения и слуха","Ствол пневмоинструмента под высоким напряжением","Из ствола выходит горячая струя перегретого воздуха","В стволе находится режущий элемент из стали"],"a":[0,1],"e":"Сжатый воздух под давлением — серьёзная травма глаз и кожи (баротравма). Остальное — выдумки."},{"q":"Что проверяют при замене ремня ГРМ?","o":["Состояние натяжного и обводного роликов","Состояние помпы и сальников распредвала","Состояние тормозных колодок и дисков","Состояние шаровых опор передней подвески","Состояние фильтра салона и воздушного фильтра"],"a":[0,1],"e":"Меняя ремень ГРМ, заодно оценивают ролики и помпу (она приводится тем же ремнём у многих моторов). Остальное — другие системы."},{"q":"Зачем нужна протяжка соединений после ремонта подвески?","o":["Новые соединения ослабевают после осадки сайлентблоков","Протяжка устраняет возможное ослабление затяжки","Протяжка увеличивает ресурс резиновых втулок вдвое","Протяжка необходима только после замены масла","Протяжка заменяет регулировку углов колёс"],"a":[0,1],"e":"Новые сайлентблоки и резьбовые соединения «усаживаются» — через 100–300 км протягивают. Развал-схождение протяжкой не заменяют."},{"q":"Что означает термин «затяжка крест-накрест»?","o":["Последовательность затяжки по диагонали крепежа","Порядок затяжки, обеспечивающий равномерное прижатие","Затяжка всех болтов подряд по кругу до упора","Затяжка болтов с максимальным усилием подряд","Затяжка болтов только в одну сторону по часовой"],"a":[0,1],"e":"Крест-накрест (звездой) — по диагонали, чтобы фланец прижался равномерно, без перекоса. Актуально для колёс, ГБЦ, дисков сцепления."},{"q":"Какие средства применяют для обезжиривания перед склейкой?","o":["Изопропиловый спирт или специальный антисиликон","Уайт-спирит или спиртовой очиститель поверхности","Растворитель 646 или ацетон технический","Бензин калоша или солярка для промывки","Вода с моющим средством для посуды"],"a":[0,1],"e":"Для склейки — изопропиловый спирт или антисиликон. Ацетон и 646 агрессивны к пластикам и краске, солярка оставляет масляную плёнку."},{"q":"Почему нельзя затягивать болт «на глаз» без динамометрического ключа?","o":["Возможна перетяжка с обрывом болта или резьбы","Возможна недотяжка с ослаблением и вибрацией","Болт закроет резьбу и потеряет антикоррозийный слой","Болт изменит класс прочности при затяжке","Болт растянется, но не порвётся в любом случае"],"a":[0,1],"e":"«На глаз» — либо перетянул (обрыв, сорванная резьба), либо недотянул (ослаб, вибрация, откручивание). Класс прочности при затяжке не меняется."},{"q":"Что нужно сделать после замены тормозных колодок?","o":["Притереть колодки плавными торможениями без резких нажатий","Проверить уровень тормозной жидкости в бачке","Прокачать всю систему тормозов от воздуха","Заменить тормозную жидкость в контуре","Отрегулировать зазор в педали тормоза"],"a":[0,1],"e":"После замены колодок — притирка (первые торможения мягкие, чтобы колодка приработалась) и контроль уровня жидкости. Прокачка нужна при замене цилиндров и шлангов, а не при каждой колодке."},{"q":"Почему дроссельную заслонку чистят специальным очистителем?","o":["Очиститель растворяет нагар, не повреждая датчики","Обычный растворитель повреждает покрытие заслонки","Очиститель повышает октановое число топлива","Очиститель смазывает вал дроссельной заслонки","Очиститель снижает температуру впускного тракта"],"a":[0,1],"e":"Очиститель дросселя растворяет масляно-сажевый нагар без агрессии к покрытиям и уплотнениям. Растворитель 646 может повредить датчики и пластик."},{"q":"Что означает «протяжка» головки блока цилиндров?","o":["Затяжка болтов ГБЦ с контролем момента и угла","Дотяжка болтов ГБЦ по регламенту после прогрева","Замена всех болтов ГБЦ после каждого ремонта","Затяжка болтов ГБЦ только ключом с длинным плечом","Затяжка болтов ГБЦ с усилием руки без ключа"],"a":[0,1],"e":"Протяжка ГБЦ — затяжка по регламенту: момент и/или угол (метод момент-угол), иногда повторная после прогрева. «От руки» — недопустимо."},{"q":"Зачем измеряют зазор в клапанах?","o":["Для компенсации теплового расширения привода клапана","Для обеспечения полного закрытия клапана и компрессии","Для увеличения объёма камеры сгорания","Для снижения давления масла в магистрали","Для повышения оборотов холостого хода"],"a":[0,1],"e":"Тепловой зазор — на расширение при нагреве: неправильный зазор даёт стук или неплотное закрытие, потерю компрессии и обгорание клапана."},{"q":"Что такое клапанная крышка и её типичная неисправность?","o":["Крышка, закрывающая клапанный механизм сверху","Частая неисправность — течь масла через прокладку","Частая неисправность — пробой прокладки головки блока","Частая неисправность — задиры кулачков распредвала","Частая неисправность — обрыв цепи привода ГРМ"],"a":[0,1],"e":"Клапанная крышка закрывает ГРМ сверху; типичная болячка — течь через прокладку. Пробой ГБЦ, задиры и обрыв цепи — другие узлы."},{"q":"Что означает «прогар клапана» в моторе?","o":["Нарушение герметичности камеры сгорания в цилиндре","Снижение компрессии в конкретном цилиндре","Повышение давления масла в магистрали смазки","Полный отказ одного из цилиндров навсегда","Обрыв ремня ГРМ и загиб клапанов поршнями"],"a":[0,1],"e":"Прогар — разрушение фаски клапана: герметичность цилиндра нарушена, компрессия падает. Полный отказ мотора и загиб клапанов — другие сценарии."},{"q":"Зачем в системе смазки нужен сапун картера?","o":["Для отвода картерных газов и выравнивания давления","Для вентиляции картера и снижения давления газов","Для подачи свежего масла к шатунным вкладышам","Для охлаждения масла в поддоне при движении","Для фильтрации масла перед масляным насосом"],"a":[0,1],"e":"Сапун (клапан вентиляции картера) отводит прорвавшиеся газы и выравнивает давление — без него масло выдавливает через сальники. Подача и фильтрация масла — насос и фильтр."},{"q":"Признак неисправного датчика температуры антифриза?","o":["Неверные показания указателя температуры на приборке","Ошибки по цепи ДТОЖ и проблемы холодного запуска","Повышенный уровень антифриза в расширительном бачке","Шум помпы при прогреве на холостых оборотах","Снижение давления масла на высоких оборотах"],"a":[0,1],"e":"ДТОЖ врёт — ЭБУ видит «холодный» мотор на горячую: льют лишнее топливо, плавают обороты, плюс коды цепи. Уровень антифриза и помпа — не про датчик."},{"q":"Что означает «залить свечи» при холодном пуске?","o":["Свечи намокли от несгоревшего топлива при попытке пуска","Топливо не воспламенилось и намочило электроды","Свечи залиты антифризом из пробитой прокладки ГБЦ","Свечи залиты маслом из изношенных колпачков","Свечи залиты топливом из пробитой форсунки"],"a":[0,1],"e":"«Залитые» свечи при пуске — переобогащение: топливо не сгорает и мочит электроды. Масло и антифриз — другие проблемы, описываются иначе."},{"q":"Признак износа направляющих втулок клапанов?","o":["Повышенный расход масла и сизый дым на прогреве","Люфт клапана и стук в механизме привода","Ошибки датчика кислорода в выхлопной системе","Пониженное давление масла на холостых оборотах","Вибрация руля на скорости 100 км/ч"],"a":[0,1],"e":"Изношенные втулки — люфт клапана, масло уходит по стержню (колпачки не спасают), сизый дым на прогреве. Остальное — другие узлы."},{"q":"Что означает «стук гидрокомпенсаторов» на холодном моторе?","o":["Стук из-за несвоевременного заполнения гидрокомпенсаторов","Стук из-за подсоса воздуха в систему смазки ГРМ","Стук шатунных вкладышей коленчатого вала","Стук поршневых пальцев под нагрузкой","Стук выпускного коллектора на холодном металле"],"a":[0,1],"e":"Гидрокомпенсаторы на холодном моторе могут стучать до заполнения маслом — если стук проходит с прогревом, это допустимо; если нет — износ или грязное масло. Вкладыши и пальцы стучат иначе и с прогревом не проходят."},{"q":"Какие инструменты необходимы для замены ступичного подшипника?","o":["Съёмник или пресс для выпрессовки ступицы","Ключи и головки для разборки узла ступицы","Компрессометр для проверки давления в цилиндре","Вакуумметр для измерения разрежения во впуске","Динамометр для замера усилия на педали тормоза"],"a":[0,1],"e":"Замена ступичного подшипника — съёмник/пресс, головки, съёмники стопорных колец. Остальное — инструменты диагностики двигателя и тормозов."},{"q":"Признак того, что ступичный подшипник изношен?","o":["Гул при движении, усиливающийся в повороте","Люфт колеса при покачивании на вывешенном авто","Вибрация педали тормоза при нажатии на неё","Ошибки ABS и ESP на комбинации приборов","Снижение эффективности торможения на мокрой дороге"],"a":[0,1],"e":"Изношенный ступичный подшипник — гул и люфт колеса. Вибрация педали — кривые диски, ошибки ABS — датчик или кольцо ABS."},{"q":"Что означает «подсос воздуха» в топливной системе дизеля?","o":["Воздух попадает в топливную магистраль низкого давления","Дизель плохо запускается и троит на холостых","Воздух попадает в систему охлаждения двигателя","Воздух попадает в масло через сапун картера","Воздух попадает в выпускной тракт через трещину"],"a":[0,1],"e":"Подсос в магистрали низкого давления — насос тянет воздух вместо солярки: плохой запуск, неровный холостой, тряска. Остальное — другие системы."},{"q":"Что означает «подклинивание» суппорта тормоза?","o":["Частичное заедание поршня или направляющих суппорта","Нагрев диска и быстрый износ колодок с одной стороны","Полный отказ контура тормозной системы","Шум ABS при экстренном торможении","Педаль тормоза проваливается до пола"],"a":[0,1],"e":"Подклинивший суппорт — частичное заедание: диск греется, колодка стирается с одной стороны, машину тянет. Полный отказ контура и провал педали — утечка жидкости или воздух."},{"q":"Что означает «менять ремень ГРМ вместе с роликами»?","o":["Замена ремня и роликов одним комплектом одновременно","Ролики изнашиваются вместе с ремнём по ресурсу","Ролики меняют только после обрыва ремня ГРМ","Ролики меняют только при обнаружении шума","Ролики меняют через 200 тысяч километров пробега"],"a":[0,1],"e":"Ролики — расходник того же ресурса: меняют комплектом, экономия на ролике — риск обрыва нового ремня. «Только при шуме» — поздняя тактика."},{"q":"Как найти «плавающую» неисправность в проводке?","o":["Пошевелить жгуты и разъёмы при работающем моторе","Проконтролировать дефект в момент его проявления","Сразу заменить весь жгут проводки целиком","Достаточно одного замера мультиметром на остановленном авто","Заменить ЭБУ — ошибка точно в блоке управления"],"a":[0,1],"e":"Плавающий дефект ловят шевелением жгутов и наблюдением в момент проявления (осциллограф, тестер, стробоскоп). Разовые статичные замеры его часто пропускают."},{"q":"Что означает «гнать масло» в разговоре механиков?","o":["Повышенный расход масла через изношенные уплотнения","Масло уходит в камеру сгорания и горит в цилиндрах","Масло замерзает в поддоне при сильных морозах","Масло вытекает через сливную пробку поддона","Масло пенится из-за перелива уровня в картере"],"a":[0,1],"e":"«Гнать масло» — двигатель потребляет масло через колпачки, кольца, сальники или турбину. Перелив и утечки — отдельные проблемы с другими терминами."},{"q":"Какие меры принимают при замерзании воды в топливной системе дизеля?","o":["Использовать антигель или разбавить тёплой соляркой","Отогреть топливную систему в тёплом гараже","Залить в бак горячую кипящую воду для отогрева","Прогреть бак паяльной лампой на открытом огне","Разбавить солярку бензином в пропорции один к одному"],"a":[0,1],"e":"Замёрзшую солярку — антигель, тёплое помещение, долив тёплого зимнего дизтоплива. Открытый огонь — опасность пожара, кипяток — резкий перепад, 50% бензина — риск для ТНВД."},{"q":"Что означает термин «перелив» масла в двигателе?","o":["Уровень масла выше отметки MAX на щупе","Избыток масла в картере сверх нормы","Повышенное давление масла в магистрали смазки","Утечка масла через сальники коленвала","Повышенный расход масла на угар в цилиндрах"],"a":[0,1],"e":"Перелив — уровень выше максимума: коленвал вспенивает масло, риск выдавливания сальников и урона катализатора. Угар и утечки — другие термины."},{"q":"Как правильно хранить шины в межсезонье?","o":["Промыть, просушить, обработать консервантом и хранить","Хранить в тёмном прохладном месте без прямых лучей","Хранить на солнце для защиты от влаги и гнили","Хранить в подвале с высокой влажностью и теплом","Хранить рядом с бензином и растворителем в гараже"],"a":[0,1],"e":"Шины — чистые, сухие, без прямого солнца и источников озона/химии, в прохладе. Солнце и химия ускоряют старение резины."}];
+const QUIZ_PASS=6; // нужно минимум 6 верных из 10, чтобы пройти дальше
+let quizState=null;
+
+// ===== ЗАЩИТА ТЕСТА: БАН ЗА УХОДЫ, АНТИКОПИРОВАНИЕ, ПЛАШКИ =====
+const BAN_MS=5*60*1000, BAN_MAX_EXIT=2, BAN_WINDOW=60000, QUIZ_TIME=50;
+let qTimerInt=null, warnInt=null, warnT=null, banInt=null, exitTimes=[], lastExit=0;
+const WARN_TEXTS=['Нейросети правильные ответы за тебя не дадут','Экзамен продолжается…','Думай головой, а не промптом','Свернёшь окно — спишется не ответ, а время','Экзамен продолжается… списывать некуда','ИИ молчит — отвечай сам'];
+function banLeft(){return Math.max(0,(save.quizBan||0)-Date.now());}
+function fmtBan(ms){const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function tickBan(){
+  const left=banLeft();
+  if(left<=0){save.quizBan=0;persist();$('banOverlay').style.display='none';if(banInt){clearInterval(banInt);banInt=null;}return;}
+  $('banTime').textContent=fmtBan(left);
+}
+function showBanOverlay(){
+  $('banOverlay').style.display='flex';
+  tickBan();
+  if(banInt)clearInterval(banInt);
+  banInt=setInterval(tickBan,500);
+}
+function stopTimer(){if(qTimerInt){clearInterval(qTimerInt);qTimerInt=null;}}
+function stopWarnLoop(){if(warnInt){clearInterval(warnInt);warnInt=null;}}
+function stopQuizRun(){stopTimer();stopWarnLoop();}
+function resetQuizUi(kind){
+  quizState=null;
+  stopQuizRun();
+  const nb=$('bQuizNext');nb.style.display='inline-block';nb.disabled=true;nb.style.opacity=.45;nb.textContent='ОТВЕТИТЬ';
+  $('bQuizGo').style.display='none';$('bQuizRetry').style.display='none';
+  if(kind==='shop'){$('balMain').textContent=bal();showScreen('menu');}
+  else if(kind==='money'){goShop();}
+  else{renderLevels();showScreen('levels');}
+}
+function startBan(){
+  save.quizBan=Date.now()+BAN_MS;persist();
+  const kind=quizState?quizState.kind:'levels';
+  resetQuizUi(kind);
+  showBanOverlay();
+}
+function exitHandler(){
+  if(!quizState)return;
+  const now=Date.now();
+  if(now-lastExit<1200)return;
+  lastExit=now;
+  exitTimes=exitTimes.filter(t=>now-t<BAN_WINDOW);
+  exitTimes.push(now);
+  if(exitTimes.length>BAN_MAX_EXIT){exitTimes=[];startBan();}
+  else quizToast('Уход со страницы! Осталось попыток: '+(BAN_MAX_EXIT+1-exitTimes.length));
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)exitHandler();});
+window.addEventListener('blur',exitHandler);
+function isQuizScreen(){const q=$('quiz');return q&&q.style.display!=='none';}
+function quizToast(t,dur){
+  const el=$('quizToast');el.textContent=t;el.style.opacity=1;
+  if(warnT)clearTimeout(warnT);
+  warnT=setTimeout(()=>{el.style.opacity=0;},dur||2200);
+}
+document.addEventListener('copy',e=>{if(isQuizScreen()){e.preventDefault();quizToast('Копирование запрещено — это экзамен');}});
+document.addEventListener('cut',e=>{if(isQuizScreen()){e.preventDefault();quizToast('Копирование запрещено — это экзамен');}});
+document.addEventListener('dragstart',e=>{if(isQuizScreen())e.preventDefault();});
+document.addEventListener('keydown',e=>{
+  if(!isQuizScreen())return;
+  const k=(e.key||'').toLowerCase();
+  if(e.key==='F12'){e.preventDefault();quizToast('Инструменты разработчика запрещены');return;}
+  if((e.ctrlKey||e.metaKey)&&e.shiftKey&&['i','j','c'].includes(k)){e.preventDefault();quizToast('Инструменты разработчика запрещены');return;}
+  if((e.ctrlKey||e.metaKey)&&['c','x','a','v','s','u','p'].includes(k)){e.preventDefault();quizToast('Копирование запрещено — это экзамен');}
+});
+function startWarnLoop(){
+  stopWarnLoop();
+  warnInt=setInterval(()=>{quizToast(WARN_TEXTS[Math.floor(Math.random()*WARN_TEXTS.length)],3000);},9000);
+}
+function startTimer(){
+  const st=quizState;if(!st)return;
+  stopTimer();
+  st.tLeft=QUIZ_TIME;
+  const fill=$('qtimerFill'),wrap=$('qtimerWrap');
+  wrap.classList.remove('hot');
+  fill.style.width='100%';
+  const t0=Date.now();
+  qTimerInt=setInterval(()=>{
+    if(!quizState){stopTimer();return;}
+    const el=QUIZ_TIME-(Date.now()-t0)/1000;
+    const fr=Math.max(0,el/QUIZ_TIME);
+    fill.style.width=(fr*100)+'%';
+    wrap.classList.toggle('hot',el<=10);
+    if(el<=0){stopTimer();quizTimeout();}
+  },100);
+}
+function quizTimeout(){
+  const st=quizState;if(!st||st.answered)return;
+  st.answered=true;st.tLeft=0;
+  const q=st.items[st.i];
+  [...$('quizOpts').children].forEach((el,k)=>{
+    el.classList.remove('sel');el.classList.add('lock');
+    if(q.a.includes(k))el.classList.add('good');
+  });
+  st.sel=[];
+  $('quizNote').textContent='Время вышло! Правильные ответы: '+q.a.map(k=>'абвгд'[k]).join(', ')+'. Вопрос не засчитан.'+(q.e?' '+q.e:'');
+  const b=$('bQuizNext');
+  b.textContent=st.i<9?'ДАЛЬШЕ':'ИТОГ';
+  b.disabled=false;b.style.opacity=1;
+}
+function gradeFor(d){return d>=15?'5':d>=12?'4':d>=9?'3':'2';}
+function gradeHtml(){
+  const done=Object.keys(save.done).length;
+  return '<div class="gradeblock">ОЦЕНКА: <b>'+gradeFor(done)+'</b><br>Пройдено уровней: '+done+' из '+LEVELS.length+'</div>';
+}
+function updateQuizStats(){
+  const done=Object.keys(save.done).length;
+  $('quizStats').textContent='Рекорд теста: '+(save.quizBest||0)+' из 10 · Уровней пройдено: '+done+' из '+LEVELS.length+' · Текущая оценка: '+gradeFor(done);
+}
+function startQuiz(kind,lvlIdx){
+  const pool=QUIZ.slice();
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  const items=pool.slice(0,10).map(q=>{
+    const order=q.o.map((_,k)=>k);
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    return {q:q.q,o:order.map(k=>q.o[k]),a:q.a.map(ai=>order.indexOf(ai)),e:q.e};
+  });
+  quizState={items:items,i:0,sel:[],right:0,kind:kind,lvl:(typeof lvlIdx==='number'?lvlIdx:null),answered:false,tLeft:QUIZ_TIME};
+  startWarnLoop();
+  exitTimes=[];
+  $('bQuizGo').textContent='ПРОДОЛЖИТЬ';
+  $('bQuizGo').style.display='none';$('bQuizRetry').style.display='none';
+  const nb=$('bQuizNext');nb.style.display='inline-block';
+  showScreen('quiz');
+  renderQuizQ();
+}
+function goShop(){renderSkins();renderMods();$('balShop').textContent=bal();updateQuizStats();showScreen('shop');}
+function quizBack(){
+  stopQuizRun();
+  if(quizState&&quizState.kind==='shop'){$('balMain').textContent=bal();showScreen('menu');}
+  else if(quizState&&quizState.kind==='money'){goShop();}
+  else{renderLevels();showScreen('levels');}
+}
+function renderQuizQ(){
+  const st=quizState,q=st.items[st.i];
+  st.sel=[];st.answered=false;
+  $('quizTitle').textContent='Вопрос '+(st.i+1)+' из 10 · банк: '+QUIZ.length+' вопросов';
+  $('quizScore').textContent='Правильных: '+st.right;
+  $('quizText').textContent=q.q;
+  let h='';
+  for(let k=0;k<q.o.length;k++)h+='<div class="qopt" data-k="'+k+'">'+('абвгд'[k])+') '+q.o[k]+'</div>';
+  $('quizOpts').innerHTML=h;
+  $('quizNote').textContent='';
+  const b=$('bQuizNext');
+  b.textContent='ОТВЕТИТЬ';
+  b.disabled=true;b.style.opacity=.45;
+  startTimer();
+}
+function setEq(a,b){if(a.length!==b.length)return false;return a.every(x=>b.includes(x));}
+$('quizOpts').addEventListener('click',e=>{
+  const el=e.target.closest('.qopt');
+  if(!el||!quizState||quizState.answered)return;
+  const k=parseInt(el.dataset.k,10);
+  const pos=quizState.sel.indexOf(k);
+  if(pos>=0){quizState.sel.splice(pos,1);el.classList.remove('sel');}
+  else{
+    if(quizState.sel.length>=2)return;
+    quizState.sel.push(k);el.classList.add('sel');
+  }
+  const b=$('bQuizNext');
+  const ready=quizState.sel.length===2;
+  b.disabled=!ready;b.style.opacity=ready?1:.45;
+});
+$('bQuizNext').addEventListener('click',()=>{
+  const st=quizState;if(!st)return;
+  if(!st.answered){
+    st.answered=true;
+    stopTimer();
+    const q=st.items[st.i],good=q.a;
+    const ok=setEq(st.sel,good);
+    if(ok)st.right++;
+    [...$('quizOpts').children].forEach((el,k)=>{
+      el.classList.add('lock');
+      if(good.includes(k))el.classList.add('good');
+      if(st.sel.includes(k)&&!good.includes(k))el.classList.add('bad');
+    });
+    let msg=ok?'Верно! ':'Неверно. Правильные ответы: '+good.map(k=>'абвгд'[k]).join(', ')+'. ';
+    if(q.e)msg+=q.e;
+    $('quizNote').textContent=msg;
+    $('quizScore').textContent='Правильных: '+st.right;
+    const b=$('bQuizNext');
+    b.textContent=st.i<9?'ДАЛЬШЕ':'ИТОГ';
+  }else{
+    st.i++;
+    if(st.i<10)renderQuizQ();
+    else renderQuizResult();
+  }
+});
+function renderQuizResult(){
+  const st=quizState;
+  stopQuizRun();
+  save.quizBest=Math.max(save.quizBest||0,st.right);persist();
+  $('quizText').textContent='';
+  const ok=st.right>=QUIZ_PASS;
+  if(st.kind==='money'){
+    const earned=st.right*150+(st.right===10?1000:0);
+    if(earned>0){save.money+=earned;persist();flash('+'+earned+' ₽ за тест');}
+    $('quizTitle').textContent='Заработано: ₽'+earned+' · верно '+st.right+' из 10';
+    $('quizScore').textContent=bal();
+    $('quizNote').textContent=st.right===10?'Идеально! Бонус ₽1000 за 10 из 10. Проходи тест снова — за каждый верный ответ платят ₽150.':(earned>0?'Хороший заработок. Тест можно проходить снова: ₽150 за верный ответ, ₽1000 бонус за 10 из 10.':'В этот раз без денег. В следующий раз за каждый верный ответ платят ₽150.');
+    $('quizOpts').innerHTML='<div class="quizres '+(ok?'ok':'no')+'">'+(ok?'ЗАЧЁТ! Деньги зачислены.':'Маловато верных — но ₽'+earned+' уже в кармане.')+'</div>'+gradeHtml();
+    $('bQuizNext').style.display='none';
+    $('bQuizGo').textContent='В МАГАЗИН';
+    $('bQuizGo').style.display='inline-block';
+    $('bQuizRetry').style.display='inline-block';
+    return;
+  }
+  $('quizTitle').textContent='Верно: '+st.right+' из 10';
+  $('quizScore').textContent='';
+  $('quizNote').textContent='';
+  $('quizOpts').innerHTML='<div class="quizres '+(ok?'ok':'no')+'">'+(ok?'ЗАЧЁТ! Доступ открыт.':'Не хватило '+QUIZ_PASS+' правильных из 10. Попробуй ещё раз.')+'</div>'+gradeHtml();
+  $('bQuizNext').style.display='none';
+  $('bQuizGo').style.display=ok?'inline-block':'none';
+  $('bQuizRetry').style.display=ok?'none':'inline-block';
+}
+$('bQuizGo').addEventListener('click',()=>{
+  const st=quizState;stopQuizRun();quizState=null;
+  $('bQuizGo').style.display='none';$('bQuizRetry').style.display='none';
+  const nb=$('bQuizNext');nb.style.display='inline-block';nb.disabled=true;nb.style.opacity=.45;nb.textContent='ОТВЕТИТЬ';
+  if(st.kind==='shop'||st.kind==='money'){goShop();}
+  else{openIntro(st.lvl);}
+});
+$('bQuizRetry').addEventListener('click',()=>{
+  const kind=quizState.kind,lvl=quizState.lvl;
+  $('bQuizGo').style.display='none';$('bQuizRetry').style.display='none';
+  $('bQuizNext').style.display='inline-block';
+  startQuiz(kind,lvl);
+});
+$('bQuizBack').addEventListener('click',()=>{
+  const kind=quizState?quizState.kind:'levels';
+  stopQuizRun();quizState=null;
+  $('bQuizGo').style.display='none';$('bQuizRetry').style.display='none';
+  const nb=$('bQuizNext');nb.style.display='inline-block';nb.disabled=true;nb.style.opacity=.45;nb.textContent='ОТВЕТИТЬ';
+  if(kind==='shop'){$('balMain').textContent=bal();showScreen('menu');}
+  else if(kind==='money'){goShop();}
+  else{renderLevels();showScreen('levels');}
+});
+
+// ===== СТАРТ =====
+initThree();
+makeCar();
+initFx();
+$('balMain').textContent=bal();
+$('btnSound').textContent=save.sound?'🔊':'🔇';
+$('loadMsg').style.display='none';
+showScreen('menu');
+if(banLeft()>0)showBanOverlay();
+tick();
+</script>
+</body>
+</html>
